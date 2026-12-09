@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AQUORA prototype: presenter</title>
+<meta name="claude:search" content="Interactive phone-app prototype of AQUORA, a voice-first navigation map for waterlogged roads on real south-east Bengaluru streets, in portrait and landscape. Roads are coloured by water depth like a traffic layer, a labelled slider shows the flood forecast for the next two hours, and an Outlook tab says when each road clears. A co-driver answers in English, Kannada, Hindi, Tamil, Telugu or Malayalam, with Sarvam voices when run from its server.">
+<link rel="icon" href="media/symbol.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, dependable civic technology; clarity over decoration (AQUORA brand guide)
+   IDEA a navigation app whose traffic layer is water, read like a weather app: a sentence, a big number, a time slider
+   PICTURE the real street map of south-east Bengaluru in Cloud and Mist, flooded junctions in status red with a written label
+   COLOUR Cloud #F3F8FA ground, white cards, Deep Ocean #073B5C text, Aqua Blue #087D9B actions, Flow Cyan #22A9C7 data; status colours only for status
+   TYPE Sora for the brand, Manrope for headings, Inter for body and every number
+   LAYOUT phone-first, portrait or landscape; on wide screens: simulator | phone | central server */
+:root{--ocean:#073B5C;--aqua:#087D9B;--cyan:#22A9C7;--mist:#A7DFEA;--cloud:#F3F8FA;--ok:#20A464;--warn:#F2B544;--bad:#DC4545;--unk:#637780;
+ --ink:#073B5C;--ink2:#3d5a6e;--mute:#62798a;--line:#dbe8ee;--soft:#e8f3f6;--sh:0 1px 2px rgba(7,59,92,.06),0 10px 30px -12px rgba(7,59,92,.22);--r:22px;--hd:Manrope,system-ui,sans-serif;--bd:Inter,system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--cloud);color:var(--ink)}
+body{font:15px/1.5 var(--bd);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--hd);font-weight:700;letter-spacing:-.01em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.num{font-family:var(--bd);font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="present" data-mode="present">
+
+<style>
+.top{max-width:1400px;margin:auto;padding:24px max(4vw,16px) 4px;display:flex;flex-wrap:wrap;gap:10px 40px;align-items:center;justify-content:space-between}
+.top img{height:60px;width:auto;display:block}
+.top p{margin:0;color:var(--ink2);max-width:62ch;font-size:15px}
+.stage{max-width:1400px;margin:auto;padding:14px max(4vw,16px) 24px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start}
+.side{display:grid;gap:16px}
+.phonew{order:2;display:grid;gap:10px;justify-items:center}#left{order:1}#right{order:3}
+.card{background:#fff;border-radius:var(--r);padding:20px;box-shadow:var(--sh)}
+.card h2{font-size:17px;margin:0 0 2px}
+.card .sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.rot{height:40px;border-radius:999px;border:1px solid var(--line);background:#fff;padding:0 16px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px;color:var(--ocean)}
+.rot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1300px){.stage{grid-template-columns:auto minmax(0,1fr)}.phonew{grid-row:span 2;order:0}}
+.stage.wide{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stage.wide .phonew{grid-column:1/-1;grid-row:auto;order:0}
+@media(max-width:900px){.stage,.stage.wide{grid-template-columns:minmax(0,1fr)}.phonew{grid-row:auto}}
+</style>
+<header class="top">
+ <img src="media/logo.png" alt="AQUORA, smart water, resilient cities" width="720" height="210">
+ <p>Prototype of the AQUORA rider app on real streets of south-east Bengaluru. Roadside bollards report drain level and road water to a central server; the app colours each road by water, forecasts the next two hours and talks to you in your language while you ride. Flood readings are simulated.</p>
+</header>
+<main class="stage">
+
+<style>
+.phone{width:400px;max-width:100%;height:840px;border-radius:58px;background:#0c1b26;padding:11px;box-shadow:0 0 0 1px #c9d9e2,0 40px 80px -36px rgba(7,59,92,.55);transition:width .4s,height .4s}
+.phone.landf{width:860px;height:410px}
+.scr{position:relative;width:100%;height:100%;border-radius:47px;overflow:hidden;background:var(--cloud);isolation:isolate;--rail:0px;--side:0px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.scr input,.scr textarea,.scr .conv{-webkit-user-select:text;user-select:text}
+.sbar{position:absolute;top:0;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 36px;font:600 15px var(--bd);z-index:40;pointer-events:none;color:var(--ocean)}
+.sbar .isl{position:absolute;left:50%;top:10px;width:116px;height:33px;margin-left:-58px;background:#0c1b26;border-radius:20px}
+#base{position:absolute;inset:0;width:100%;height:100%;display:block}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#map.drag{cursor:grabbing}
+.ov{position:absolute;z-index:5}
+.rb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:0;background:#fff;color:var(--ocean);box-shadow:var(--sh);flex:none}
+.rb svg,.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--soft);font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--ocean);border:0;flex:none}
+.st{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none}
+.st i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.st.clear{background:#e3f5ec;color:#147a49}.st.caution{background:#fdf1d8;color:#8a5b00}.st.avoid{background:#fbe3e3;color:#b42f2f}.st.unknown{background:#e7ecef;color:#4b5d66}
+.st.unknown i{background:none;border:1.5px dashed currentColor}
+.load{position:absolute;inset:0;display:grid;place-items:center;z-index:60;background:var(--cloud);text-align:center}
+.load img{width:56px;height:auto;display:block;margin:0 auto 14px}
+.load b{font:600 15px var(--hd)}.load small{display:block;color:var(--mute);margin-top:4px}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+.view.map{pointer-events:none}.view.map>*{pointer-events:auto}.view.map>.fade{pointer-events:none}
+.x{width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);display:grid;place-items:center;color:var(--ocean);flex:none}
+.x svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.toast{position:absolute;left:14px;right:14px;top:var(--tt,56px);z-index:45;padding:13px 16px;border-radius:18px;font-weight:600;font-size:14px;transform:translateY(-12px);opacity:0;transition:.3s;pointer-events:none;background:var(--ocean);color:#fff;box-shadow:var(--sh)}
+.toast.on{opacity:1;transform:none}
+@media(max-width:560px){.top,.rot{display:none}.stage{padding:0 0 24px;gap:18px}.phonew{display:block}.phone,.phone.landf{width:100%;height:100vh;height:100dvh;min-height:300px;border-radius:0;padding:0;background:none;box-shadow:none}.scr{border-radius:0}.sbar{display:none}#left,#right{margin:0 14px}}
+@media(max-height:560px) and (orientation:landscape) and (max-width:1000px){.top,.rot{display:none}.stage{padding:0 0 24px;display:block}.phone,.phone.landf{width:100%;height:100vh;height:100dvh;border-radius:0;padding:0;background:none;box-shadow:none}.scr{border-radius:0}.sbar{display:none}#left,#right{margin:14px}}
+</style>
+
+<style>
+/* ---------- car display (CarPlay / Android Auto style simulation) ---------- */
+.phone.carf{width:960px;height:420px;border-radius:30px;padding:14px;background:linear-gradient(#1b1f24,#0b0d10);box-shadow:0 0 0 1px #2a3138,0 40px 80px -30px rgba(0,0,0,.6)}
+.phone.carf .scr{border-radius:16px}
+#vCar{display:none}
+#vCar [hidden]{display:none!important}
+.scr.car>.sbar,.scr.car>.nav,.scr.car>#vLive,.scr.car>#vRoute,.scr.car>#vCams,.scr.car>#vOut,.scr.car>#voice,.scr.car>#camv,.scr.car>.sh2,.scr.car>.wel,.scr.car>.toast{display:none!important}
+.scr.car{background:#0d1b27;color:#fff;--cdock:84px;--cpan:330px;-webkit-user-select:none;user-select:none}
+.scr.car #vCar{display:block;position:absolute;inset:0;z-index:20;pointer-events:none;font-family:var(--bd)}
+.scr.car #vCar>*{pointer-events:auto}
+.scr.car #map text[font-family^="Manrope"]{fill:#8aa3b6}
+.scr.car #map text[font-style="italic"]{fill:#5cc3dc}
+.scr.car #map path[stroke="#ffffff"]{stroke:#081119}
+.scr.car #map path[stroke="#073B5C"]{stroke:#cfe7f0}
+.modes{display:flex;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--line);background:#fff}
+.modes button{height:34px;border-radius:999px;border:0;background:none;padding:0 14px;font-weight:600;font-size:13px;color:var(--ocean);display:flex;align-items:center;gap:7px}
+.modes button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.modes button[aria-pressed="true"]{background:var(--ocean);color:#fff}
+@media(max-width:560px){.modes{display:none}}
+@media(max-height:560px) and (orientation:landscape) and (max-width:1000px){.phone.carf{width:100%;height:100vh;height:100dvh;border-radius:0;padding:0;background:none;box-shadow:none}.modes{margin:8px auto;order:2}.phonew{display:flex;flex-direction:column;align-items:center}}
+@media(max-width:640px){.modes button span{display:none}}
+.cdock{position:absolute;left:0;top:0;bottom:0;width:var(--cdock);background:#000;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.cdock .ct{font:600 15px var(--bd);color:#fff;margin-bottom:4px}
+.capp{width:54px;height:54px;border-radius:14px;border:0;display:grid;place-items:center;color:#fff;position:relative}
+.capp svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.capp img{width:34px;height:auto}
+.capp.aq{background:#fff}.capp.ph{background:#2c8a55}.capp.mu{background:#a8344c}.capp.ms{background:#2e7fa0}
+.capp.aq::after{content:"";position:absolute;left:-12px;top:50%;width:4px;height:22px;margin-top:-11px;border-radius:2px;background:#fff}
+.cdock .sp{flex:1}
+.cexit{width:54px;height:40px;border-radius:12px;border:1px solid #3a4652;background:#0d1b27;color:#c9d6df;font:600 10.5px var(--bd);line-height:1.1}
+.cpan{position:absolute;left:calc(var(--cdock) + 12px);top:12px;width:var(--cpan);border-radius:18px;background:rgba(18,30,41,.96);box-shadow:0 10px 30px -10px #000;overflow:hidden}
+.cpan h3{font:700 17px var(--hd);color:#fff;padding:14px 16px 6px}
+.clist{max-height:calc(100% - 24px);display:flex;flex-direction:column}
+.clist .rows2{overflow-y:auto;scrollbar-width:none}
+.crow{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 16px;border:0;border-top:1px solid #22323f;background:none;color:#fff;text-align:left}
+.crow:active{background:#1d3040}
+.crow .ci{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#1e3344;flex:none}
+.crow .ci svg{width:18px;height:18px;fill:none;stroke:#cfe7f0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.crow b{font:600 15px/1.2 var(--hd);display:block}.crow small{font-size:12.5px;color:#9fb3c2;display:flex;align-items:center;gap:6px}
+.crow small i{width:8px;height:8px;border-radius:50%;flex:none}
+.cprev .opt{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid #22323f}
+.cprev .opt b{font:600 15px var(--hd);display:block}.cprev .opt small{font-size:12.5px;color:#9fb3c2}
+.cprev .opt .num{margin-left:auto;font-size:22px;white-space:nowrap}
+.cprev .opt.sel{background:#16384a}
+.cbtnrow{display:flex;gap:8px;padding:12px 16px 14px}
+.cbtnrow button{flex:1;height:52px;border-radius:14px;border:0;font:700 16px var(--hd)}
+.cgo{background:#087D9B;color:#fff}.cback{background:#24323e;color:#fff}
+.cman{display:none;padding:14px 16px;gap:14px;align-items:center;background:#0b4a5e}
+.cman .ic{width:58px;height:58px;flex:none;display:grid;place-items:center}
+.cman .ic svg{width:52px;height:52px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cman b{display:block;font:500 30px/1 var(--bd);letter-spacing:-.02em}
+.cman span{display:block;font:600 16px/1.2 var(--hd);margin-top:4px}
+.cthen{display:none;padding:8px 16px;font-size:13px;color:#cfe7f0;background:#08394a}
+.ceta{display:none;padding:10px 16px;gap:16px;align-items:baseline}
+.ceta div{display:flex;flex-direction:column}.ceta b{font:500 22px var(--bd);letter-spacing:-.02em}.ceta small{font-size:12px;color:#9fb3c2}
+.ceta .w b{color:#F2B544}
+.scr.car.cnav .cman,.scr.car.cnav .ceta{display:flex}.scr.car.cnav .cthen{display:block}
+.scr.car.cnav .clist,.scr.car.cnav .cprev{display:none}
+.cbtns{position:absolute;right:12px;top:12px;bottom:12px;display:flex;flex-direction:column;gap:10px;justify-content:flex-start}
+.cb{width:60px;height:60px;border-radius:16px;border:0;background:rgba(18,30,41,.96);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px -8px #000}
+.cb svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cb.mic{background:#087D9B}.cb.end{background:#b13b3b;display:none}.cb.wa{display:none;background:#5a4410}
+.scr.car.cnav .cb.end,.scr.car.cnav .cb.wa{display:grid}
+.cbtns .sp{flex:1}
+.calert{position:absolute;left:calc(var(--cdock) + var(--cpan) + 26px);right:86px;top:12px;border-radius:18px;background:#3d2a07;border:1px solid #8a6312;padding:14px 16px;display:none;gap:10px 12px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 30px -10px #000}
+.calert .t{flex:1 1 200px}.calert button{flex:1 1 auto}
+.calert.on{display:flex}
+.calert .ic{width:44px;height:44px;border-radius:12px;background:#F2B544;display:grid;place-items:center;flex:none}
+.calert.bad{background:#3d1212;border-color:#8a2a2a}.calert.bad .ic{background:#DC4545}
+.calert .ic svg{width:24px;height:24px;fill:#fff}
+.calert b{font:700 16px/1.2 var(--hd);display:block}.calert small{font-size:13px;color:#e6d3b0}
+.calert button{height:48px;border-radius:12px;border:0;padding:0 16px;font:700 14px var(--hd);background:rgba(255,255,255,.14);color:#fff}
+.cvoice{position:absolute;inset:0;left:var(--cdock);background:rgba(5,12,18,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px}
+.cvoice.on{display:flex}
+.cvoice .wave{display:flex;gap:6px;align-items:center;height:60px}
+.cvoice .wave i{width:8px;border-radius:4px;background:#22A9C7;height:20%;animation:wv 1s ease-in-out infinite}
+.cvoice .wave i:nth-child(2){animation-delay:.12s}.cvoice .wave i:nth-child(3){animation-delay:.24s}.cvoice .wave i:nth-child(4){animation-delay:.36s}.cvoice .wave i:nth-child(5){animation-delay:.48s}
+@keyframes wv{50%{height:100%}}
+.cvoice .vt{font:600 22px/1.3 var(--hd);max-width:30ch}.cvoice .vs{font-size:14px;color:#9fb3c2;max-width:46ch}
+.cq{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.cq button{background:#0b4a5e!important}
+.cvoice button{height:48px;border-radius:14px;border:0;padding:0 22px;font:700 15px var(--hd);background:#24323e;color:#fff}
+.cban{position:absolute;left:calc(var(--cdock) + var(--cpan) + 26px);right:86px;bottom:12px;border-radius:18px;background:rgba(18,30,41,.97);padding:14px 16px;display:none;gap:12px;align-items:flex-start;font:500 16px/1.4 var(--bd);box-shadow:0 10px 30px -10px #000}
+.cban.on{display:flex}
+.calert.on~.cban{display:none}
+.cban img{width:26px;height:auto;flex:none;margin-top:2px}
+.cnote{position:absolute;right:86px;bottom:12px;font-size:11px;color:#6f8798;pointer-events:none}
+.scr.car.cban-on .cnote{display:none}
+/* Android Auto layout: rail at the bottom, rounder cards, actions top right */
+.scr.car.aa{--cdock:0px;--crail:64px}
+.scr.car.aa .cdock{top:auto;left:0;right:0;width:auto;height:var(--crail);flex-direction:row;padding:0 14px;gap:12px;background:#000}
+.scr.car.aa .cdock .ct{order:9;margin:0 4px 0 0}
+.scr.car.aa .capp{width:46px;height:46px;border-radius:50%}
+.scr.car.aa .capp.aq::after{left:50%;top:auto;bottom:-8px;width:20px;height:4px;margin:0 0 0 -10px}
+.scr.car.aa .cexit{width:auto;padding:0 12px;height:38px;order:8}
+.scr.car.aa .cpan{left:12px;border-radius:24px;max-height:calc(100% - var(--crail) - 24px)}
+.scr.car.aa .cman{background:#1f5f46}.scr.car.aa .cthen{background:#184b37}
+.scr.car.aa .cbtns{top:12px;bottom:calc(var(--crail) + 12px)}
+.scr.car.aa .cb{border-radius:50%}
+.scr.car.aa .calert,.scr.car.aa .cban{left:calc(var(--cpan) + 26px)}
+.scr.car.aa .cban{bottom:calc(var(--crail) + 12px)}
+.scr.car.aa .cnote{bottom:calc(var(--crail) + 12px)}
+.scr.car.aa .cvoice{left:0;bottom:var(--crail)}
+.scr.car.aa .cvoice .wave i{background:#7fd6a7}
+@media(max-height:560px){.cnote{display:none}}
+@media(max-height:330px){.scr.car .crow{min-height:50px}.scr.car .cman b{font-size:24px}}
+</style>
+<style>
+/* app-only and presenter page modes */
+.scn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scn button{min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--cloud);padding:8px 12px;font:600 13.5px/1.25 var(--hd);color:var(--ocean);text-align:left}
+.scn button:hover{border-color:var(--aqua)}.scn button:active{background:var(--soft)}
+.scn .rs{background:#fff;color:var(--ink2)}
+body.app .top,body.app .side,body.app .modes,body.app #gmaps,body.app .foot,body.present .top,body.present #gmaps,body.present .foot{display:none!important}
+body.app .stage{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:20px;max-width:none;grid-template-columns:minmax(0,1fr)}body.app .phonew{width:100%}
+@media(max-width:560px),(max-height:560px) and (orientation:landscape) and (max-width:1000px){body.app .stage{padding:0;display:block}}
+body.present .stage,body.present .stage.wide{max-width:none;min-height:100vh;min-height:100dvh;padding:14px 18px;gap:14px 18px;grid-template-columns:minmax(0,1fr) minmax(330px,400px);grid-template-rows:auto minmax(260px,1fr);align-items:stretch}
+body.present .phonew,body.present .stage.wide .phonew{grid-column:1;grid-row:1/3;align-content:start;position:sticky;top:14px;align-self:start;order:0;grid-template-columns:minmax(0,1fr)}
+body.present #left{grid-column:2;grid-row:1;order:0;gap:12px}
+body.present #right{grid-column:2;grid-row:2;order:0;min-height:0}
+body.present #right .card:first-child{height:100%;display:flex;flex-direction:column;min-height:0}
+body.present #right .feed{flex:1;max-height:none;min-height:0}
+body.present .card{padding:14px 18px}body.present #left .card:not(#scenes):not(#scrC) .play{margin-bottom:0}
+body.present .card .sub,body.present .card .sm,body.present .flow,body.present #credits,body.present #vstat,body.present #left>.card:has(#vstat){display:none}
+body.present .ev,body.present .clr,body.present .ctl:has(#pk),body.present #left h2:has(+ .sub + .ev){display:none}
+body.present #scrC .modes{display:grid;grid-template-columns:1fr 1fr;border-radius:16px;border:0;padding:0;gap:6px;background:none}body.present #scrC .modes button{border-radius:12px;background:var(--cloud);height:40px;justify-content:flex-start}body.present #scrC .modes button[aria-pressed="true"]{background:var(--ocean)}
+body.present .card h2{font-size:15px;margin-bottom:10px}
+body.present #left .card+.card h2{margin-top:0}
+@media (min-width:561px) and (min-height:561px){
+ body.app .phone:not(.landf):not(.carf),body.present .phone:not(.landf):not(.carf){height:min(840px,calc(100vh - 40px));width:max(330px,calc(min(840px,calc(100vh - 40px)) * .4762))}
+ body.present .phone:not(.landf):not(.carf){height:min(840px,calc(100vh - 28px));width:max(330px,calc(min(840px,calc(100vh - 28px)) * .4762))}
+}
+@media(max-width:900px){body.present .stage,body.present .stage.wide{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}body.present .phonew,body.present .stage.wide .phonew,body.present #left,body.present #right{grid-column:1;grid-row:auto}body.present #right .feed{max-height:300px}}
+</style>
+
+<div class="phonew">
+<div class="modes" id="modes" role="group" aria-label="Screen"><button data-m="phone" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/></svg><span>Phone</span></button><button data-m="land" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2.5"/></svg><span>Landscape</span></button><button data-m="cp" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="3"/><path d="M7 9v5M10 9v5"/></svg><span>CarPlay style</span></button><button data-m="aa" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="13" rx="3"/><path d="M5 15h14"/></svg><span>Android Auto style</span></button></div>
+<div class="phone" id="phone" aria-label="AQUORA app prototype">
+ <div class="scr" id="scr">
+  <div class="sbar"><span id="clk">19:00</span><span class="isl"></span><svg width="48" height="12" viewBox="0 0 48 12" fill="#073B5C"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><rect x="24" y="1" width="21" height="10" rx="3" fill="none" stroke="#073B5C" stroke-width="1.4"/><rect x="26" y="3" width="14" height="6" rx="1.5"/></svg></div>
+  <canvas id="base" aria-hidden="true"></canvas>
+<section id="vCar" aria-label="Car display">
+   <aside class="cdock" aria-label="Car apps">
+    <span class="ct" id="cTime">19:00</span>
+    <button class="capp aq" aria-label="AQUORA (open)"><img src="media/symbol.png" alt=""></button>
+    <button class="capp ph" aria-label="Phone (not part of the prototype)"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
+    <button class="capp mu" aria-label="Music (not part of the prototype)"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+    <button class="capp ms" aria-label="Messages (not part of the prototype)"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></button>
+    <span class="sp"></span>
+    <button class="cexit" id="cExit">Back to phone</button>
+   </aside>
+   <div class="cpan" id="cPan">
+    <div class="clist" id="cList"><h3>Where to?</h3><div class="rows2" id="cRows"></div></div>
+    <div class="cprev" id="cPrev" hidden></div>
+    <div class="cman" id="cMan"><span class="ic" id="cManIc"></span><div><b id="cManD">300 m</b><span id="cManT">Turn left</span></div></div>
+    <div class="cthen" id="cThen"></div>
+    <div class="ceta" id="cEta"></div>
+   </div>
+   <div class="calert" id="cAlert" role="alert"></div>
+   <div class="cbtns">
+    <button class="cb mic" id="cMic" aria-label="Talk to the co-driver"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="cb wa" id="cWa" aria-label="Water ahead?"><svg viewBox="0 0 24 24"><path d="M12 3C8 8 6 11 6 14a6 6 0 0 0 12 0c0-3-2-6-6-11z"/></svg></button>
+    <button class="cb" id="cZi" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="cb" id="cZo" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <span class="sp"></span>
+    <button class="cb end" id="cEnd" aria-label="End route"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+   </div>
+   <div class="cban" id="cBan" aria-live="polite"><img src="media/symbol.png" alt=""><span id="cBanT"></span></div>
+   <div class="cvoice" id="cVoice"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div><div class="vt" id="cVt">Listening…</div><div class="vs" id="cVs">Ask “Is there water ahead?” or “Take me home”.</div><div class="cq" id="cQ"><button data-q="Is there water ahead on my route?">Water ahead?</button><button data-q="Take me home">Take me home</button><button data-q="Why this way?">Why this way?</button></div><button id="cVx">Close</button></div>
+  </section>
+
+  <svg id="map" tabindex="0" aria-label="Map of south-east Bengaluru. Drag to move around, pinch or scroll to zoom, tap a coloured road for details."></svg>
+  <div class="load" id="load"><div><img src="media/symbol.png" alt=""><b>Loading Bengaluru streets</b><small id="loadp">0 KB</small></div></div>
+
+<style>
+.fade{position:absolute;left:0;right:0;top:0;height:250px;background:linear-gradient(var(--cloud) 40%,rgba(243,248,250,.85) 66%,rgba(243,248,250,0));z-index:4;transition:opacity .25s}
+.bar{top:52px;left:14px;right:14px;display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 8px;border-radius:999px;background:#fff;box-shadow:var(--sh)}
+.brand img{width:22px;height:auto}
+.brand b{font:700 15px Sora,system-ui,sans-serif;letter-spacing:.02em;color:var(--ocean)}
+.bar .sp{flex:1}
+.lang{height:44px;border-radius:999px;border:0;background:#fff;box-shadow:var(--sh);padding:0 14px;font:700 13px var(--bd);color:var(--ocean)}
+.hero{top:106px;left:20px;right:20px;transition:opacity .25s,transform .25s}
+.hero h1{font:600 21px/1.25 var(--hd);letter-spacing:-.02em;color:var(--ocean);max-width:24ch;text-wrap:balance}
+.legend{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.legend::-webkit-scrollbar{display:none}
+.legend button{border:0;cursor:pointer}
+.ctrls{right:14px;top:290px;display:grid;gap:8px;transition:top .25s}
+.ctrls .rb{width:42px;height:42px}
+.expl{top:52px;left:50%;transform:translate(-50%,-80px);opacity:0;transition:.25s;height:44px;border-radius:999px;border:0;background:var(--ocean);color:#fff;font:600 13.5px var(--bd);padding:0 16px 0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:var(--sh)}
+.expl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.scr.exp .expl{transform:translate(-50%,0);opacity:1}
+.scr.exp #vLive .hero,.scr.exp #vLive .fade,.scr.exp #vLive .bar{opacity:0;pointer-events:none}
+.scr.exp #vLive .ctrls{top:110px}
+.sheet{left:10px;right:10px;bottom:96px;border-radius:28px;background:#fff;box-shadow:0 20px 50px -18px rgba(7,59,92,.4);z-index:8;overflow:hidden;max-height:calc(100% - 210px);display:flex;flex-direction:column}
+.sheet .scroll{overflow-y:auto;scrollbar-width:none}
+.grab{display:block;width:100%;height:24px;border:0;background:none;position:relative;flex:none;touch-action:none;cursor:grab}
+.grab::after{content:"";position:absolute;left:50%;top:9px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#cfdde4}
+.ls{padding:0 18px 16px}
+.sum{display:flex;align-items:center;gap:12px}
+.sum .big{font-size:46px;line-height:.9}
+.sum div{flex:1}.sum b{font:700 15px/1.2 var(--hd);display:block}.sum small{color:var(--mute);font-size:12.5px}
+.fc{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.fch{display:flex;align-items:center;gap:8px}
+.fch h3{font-size:15px;flex:1}
+.how{border:0;background:none;color:var(--aqua);font:600 13px var(--bd);display:flex;align-items:center;gap:5px;padding:8px 0;min-height:36px}
+.how svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fch+p{display:none}
+.scrub{display:flex;align-items:center;gap:12px}
+.scrub .pp{width:40px;height:40px;border-radius:50%;border:0;background:var(--ocean);color:#fff;display:grid;place-items:center;flex:none}
+.scrub .pp svg{width:14px;height:14px;fill:currentColor}
+.ruler{position:relative;flex:1;height:46px;touch-action:none}
+.ruler canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ruler input{position:absolute;inset:-6px 0;width:100%;height:calc(100% + 12px);margin:0;opacity:0;cursor:ew-resize}
+.ticks{display:flex;justify-content:space-between;margin:2px 0 0 52px;font:500 11.5px var(--bd);color:var(--mute);font-variant-numeric:tabular-nums}
+.ticks b{font-weight:600;color:var(--ocean)}
+.conf{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;color:var(--ink2);min-height:20px}
+.conf i{display:inline-flex;gap:2px}.conf i span{width:12px;height:5px;border-radius:2px;background:#d3e2e8}.conf i span.on{background:var(--aqua)}
+.mine{margin-top:10px;width:100%;min-height:48px;border-radius:18px;border:0;background:var(--soft);display:flex;align-items:center;gap:12px;padding:8px 14px;text-align:left;color:var(--ocean)}
+.mine span{flex:1}.mine b{font:700 14px/1.2 var(--hd);display:block}.mine small{font-size:12.5px;color:var(--ink2)}
+.mine svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hotw{border-top:1px solid var(--line);padding:12px 0 14px;display:none}
+.sheet.open .hotw{display:block}
+.hotw h3{font-size:14px;margin:0 18px 10px;display:flex;justify-content:space-between}
+.hotw h3 span{font:500 12px var(--bd);color:var(--mute)}
+.hot{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 18px;scrollbar-width:none}
+.hot::-webkit-scrollbar{display:none}
+.gc{flex:none;width:150px;min-height:150px;border-radius:22px;padding:14px;color:#fff;border:0;text-align:left;position:relative;overflow:hidden;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:space-between;background:var(--ocean)}
+.gc::before{content:"";position:absolute;inset:auto -30% -55% -30%;height:120%;border-radius:50%;background:radial-gradient(closest-side,var(--g) 0%,rgba(7,59,92,0) 100%);opacity:.95}
+.gc>*{position:relative}
+.gc.avoid{--g:#DC4545}.gc.caution{--g:#F2B544}.gc.clear{--g:#20A464}.gc.unknown{--g:#637780}
+.gc .t{font:600 12.5px/1.25 var(--hd)}
+.gc .v{font-size:34px;line-height:1;display:block}.gc .v small{font-size:14px;letter-spacing:0;margin-left:3px;font-weight:500}
+.gc .l{font-size:11.5px;opacity:.92;font-weight:500;display:block;margin-top:6px;letter-spacing:0}
+.scr.exp .sheet:not(.bol) .fc,.scr.exp .sheet:not(.bol) .mine,.scr.exp .sheet:not(.bol) .hotw{display:none}
+.bsheet{padding:0 18px 16px;display:none}
+.sheet.bol .ls,.sheet.bol .hotw{display:none!important}.sheet.bol .bsheet{display:block}
+.bh{display:flex;align-items:flex-start;gap:10px}
+.bh .t{flex:1}.bh b{font:700 18px/1.2 var(--hd);display:block}.bh small{color:var(--mute);font-size:12.5px}
+.bv{display:flex;align-items:flex-end;justify-content:space-between;margin:10px 0 4px;gap:8px}
+.bv .big{font-size:46px;line-height:.95;white-space:nowrap}.bv .big small{font-size:16px;letter-spacing:0;margin-left:4px;color:var(--ink2)}
+.mt2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}
+.mt2 div{background:var(--cloud);border-radius:16px;padding:10px 12px}
+.mt2 small{display:block;color:var(--mute);font-size:11.5px}
+.mt2 b{font:500 17px var(--bd);letter-spacing:-.02em}
+.bar6{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.bar6 i{display:block;height:100%;border-radius:3px;background:var(--cyan)}
+.why2{font-size:13.5px;color:var(--ink2);margin:0}
+.tl{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:10px 0 2px}.tl i{height:10px;border-radius:3px}
+.tlx{display:flex;justify-content:space-between;font:500 11px var(--bd);color:var(--mute)}
+.camstrip{display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;padding:8px 12px 8px 8px;border-radius:18px;background:var(--cloud);border:0;text-align:left}
+.th{display:block;background:#000 center/cover;position:relative;overflow:hidden}
+.camstrip .th{width:108px;height:61px;border-radius:12px;flex:none}
+.camstrip span{flex:1;min-width:0}.camstrip b{font:600 14px var(--hd);display:block}.camstrip small{color:var(--ink2);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.livb{position:absolute;left:6px;top:6px;display:flex;align-items:center;gap:4px;font:700 9.5px var(--bd);color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px;letter-spacing:.04em}
+.livb i{width:6px;height:6px;border-radius:50%;background:#ff4d4d;animation:bl 1.2s steps(2) infinite}
+@keyframes bl{50%{opacity:.2}}
+</style>
+  <section class="view map on" id="vLive" aria-label="Live map">
+   <div class="fade"></div>
+   <div class="ov bar"><div class="brand"><img src="media/symbol.png" alt=""><b>AQUORA</b></div><div class="sp"></div>
+    <button class="lang" id="langB" aria-label="Language">EN</button>
+    <button class="rb" id="bRep" aria-label="Report water on a road"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><path d="M12 7v4M12 14h.01"/></svg></button></div>
+   <div class="ov hero"><h1 id="hl">Checking the roads…</h1>
+    <div class="legend" id="legend" role="list" aria-label="Map colours"></div></div>
+   <button class="ov expl" id="expl"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Back to the overview</button>
+   <div class="ov ctrls"><button class="rb" id="zi" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="rb" id="zo" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="rb" id="bFit" aria-label="Show all monitored roads"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+   <div class="ov sheet" id="lsheet">
+    <button class="grab" id="grab" aria-label="Show or hide the list of hotspots"></button>
+    <div class="scroll">
+    <div class="ls">
+     <div class="sum"><span class="big num" id="lsNum">0</span><div><b id="lsUnit">roads under water now</b><small id="lsMeta"></small></div></div>
+     <div class="fc">
+      <div class="fch"><h3>Flood forecast</h3><button class="how" id="howB"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>How it works</button></div>
+      <p id="fcHelp">Slide right to see how the roads will look later tonight.</p>
+      <div class="scrub"><button class="pp" id="scPlay" aria-label="Play the next two hours"><svg viewBox="0 0 24 24" id="scIc"><path d="M7 4v16l13-8z"/></svg></button>
+       <div class="ruler"><canvas id="scC"></canvas><input type="range" id="scIn" min="0" max="120" step="5" value="0" aria-label="Forecast time, minutes from now"></div></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="conf" id="conf"></div>
+     </div>
+     <button class="mine" id="mine"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg><span><b>My ride to work</b><small id="mineS"></small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="hotw"><h3>Hotspots right now <span id="hotN"></span></h3><div class="hot" id="hot"></div></div>
+    <div class="bsheet" id="bsheet"></div>
+    </div>
+   </div>
+  </section>
+
+<style>
+#vRoute .fade{height:300px}
+.rtop{top:52px;left:12px;right:12px;display:grid;gap:8px}
+.od{background:#fff;border-radius:24px;box-shadow:var(--sh);padding:6px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px}
+.od .rail{grid-row:span 2;width:28px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 0}
+.od .rail i{width:10px;height:10px;border-radius:50%;border:2.5px solid var(--aqua)}.od .rail i:last-child{background:var(--aqua)}
+.od .rail span{width:2px;height:20px;background:repeating-linear-gradient(var(--mist) 0 3px,transparent 3px 6px)}
+.od select{width:100%;border:0;background:transparent;font:600 15px var(--hd);padding:8px 4px;color:var(--ocean);appearance:none;-webkit-appearance:none;border-radius:12px;height:46px}
+.od label+label select{border-top:1px solid var(--line);border-radius:0}
+.od .sw{grid-row:1/3;grid-column:3}
+.stats{background:#fff;border-radius:22px;box-shadow:var(--sh);padding:12px 4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));pointer-events:none}
+.stats div{text-align:center;padding:0 4px;border-left:1px solid var(--line)}.stats div:first-child{border-left:0}
+.stats b{display:block;font:500 23px/1.05 var(--bd);letter-spacing:-.04em;white-space:nowrap}
+.stats b span{font-size:12px;letter-spacing:0;margin-left:2px;color:var(--mute)}
+.stats small{color:var(--mute);font-size:11px;display:block;margin-top:3px;line-height:1.15}
+.why{left:12px;right:12px;bottom:196px;border-radius:22px;padding:14px;font-size:13.5px;background:#fff;box-shadow:var(--sh);display:none;max-height:calc(100% - 420px);overflow-y:auto}
+.why .h{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.why .h b{font:700 14px var(--hd)}
+.camcap{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12px;font-weight:600;color:var(--mute)}
+.camrow{margin-top:8px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.camrow button{flex:none;width:118px;padding:0;border:0;background:none;text-align:left}
+.camrow .th{width:118px;height:66px;border-radius:12px}
+.camrow small{display:block;font-size:11.5px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.ctrl{left:0;right:0;bottom:104px;display:flex;align-items:center;justify-content:center;gap:26px}
+.ctrl .rb{width:54px;height:54px}
+.gob{width:82px;height:82px;border-radius:50%;border:0;font:700 16px var(--hd);color:#fff;background:var(--aqua);box-shadow:0 14px 30px -10px rgba(8,125,155,.75),inset 0 0 0 3px rgba(255,255,255,.25)}
+.turn{top:52px;left:12px;right:12px;border-radius:26px;padding:16px;display:none;gap:14px;align-items:center;background:var(--ocean);color:#fff;box-shadow:var(--sh)}
+.turn .tic{width:60px;height:60px;border-radius:18px;background:rgba(167,223,234,.18);display:grid;place-items:center;flex:none}
+.turn .tic svg{width:34px;height:34px;stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.turn b{font:700 22px/1.15 var(--hd);display:block}
+.turn span{font-size:15px;color:var(--mist);font-weight:500}
+.lane{top:164px;left:12px;right:12px;display:none;justify-content:space-between;align-items:center;border-radius:18px;padding:10px 14px;font:500 13px var(--bd);background:#fff;box-shadow:var(--sh)}
+.lane i.p{flex:1;height:6px;border-radius:3px;background:var(--line);margin:0 10px;overflow:hidden}.lane i.p i{display:block;height:100%;background:var(--aqua)}
+/* drive mode */
+.dbar{left:12px;right:12px;bottom:16px;display:none;gap:10px;align-items:stretch;z-index:36}
+.dbar button{border:0;border-radius:26px;font:700 15px/1.15 var(--hd);display:grid;place-items:center;gap:4px;padding:10px;min-height:96px;box-shadow:var(--sh)}
+.dbar button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dbar .ok{flex:1;background:#fff;color:var(--ocean)}
+.dbar .talk{flex:1.4;background:var(--aqua);color:#fff;font-size:17px}
+.dbar .talk.on{background:var(--bad)}
+.dbar .end{flex:.8;background:var(--ocean);color:#fff}
+.scr.drv .nav,.scr.drv #vRoute .ctrl,.scr.drv #vRoute .why{display:none!important}
+.scr.drv .dbar{display:flex}
+.scr.drv .stats{grid-template-columns:repeat(3,minmax(0,1fr))}.scr.drv .stats div:nth-child(4){display:none}
+.scr.drv .stats b{font-size:28px}
+</style>
+  <section class="view map" id="vRoute" aria-label="Route">
+   <div class="fade"></div>
+   <div class="ov rtop" id="rtop">
+    <div class="od" id="odc"><div class="rail"><i></i><span></span><i></i></div>
+     <label><span class="sr">From</span><select id="from"></select></label>
+     <label><span class="sr">To</span><select id="to"></select></label>
+     <button class="rb sw" id="swap" aria-label="Swap start and destination"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></div>
+    <div class="stats" id="stats"></div></div>
+   <div class="ov turn" id="turn"><div class="tic" id="turnIc"></div><div><b id="turnA">Head out</b><span id="turnB"></span></div></div>
+   <div class="ov lane" id="lane"><span id="laneA">0.0 km</span><i class="p"><i id="laneP" style="width:0"></i></i><span id="laneB">6.2 km</span></div>
+   <div class="ov why" id="why"></div>
+   <div class="ov ctrl"><button class="rb" id="rMic" aria-label="Ask the voice assistant"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="gob" id="go">GO</button><button class="rb" id="rFit" aria-label="Show the whole route"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+   <div class="ov dbar" id="dbar">
+    <button class="ok" id="dOk"><svg viewBox="0 0 24 24"><path d="M12 3C8 8 6 11 6 14a6 6 0 0 0 12 0c0-3-2-6-6-11z"/></svg>Water ahead?</button>
+    <button class="talk" id="dTalk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="dTalkL">Tap and speak</span></button>
+    <button class="end" id="dEnd"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>End</button></div>
+  </section>
+
+<style>
+.pane{position:absolute;inset:0;overflow-y:auto;padding:58px 16px 120px;background:var(--cloud);scrollbar-width:none;z-index:7;overscroll-behavior:contain}
+.pane::-webkit-scrollbar{display:none}
+.ph{display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.ph h2{flex:1;font-size:26px;letter-spacing:-.02em}
+.lead{color:var(--ink2);font-size:14px;margin:0 0 14px}
+.cf{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}
+.cf button{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13px;color:var(--ink2)}
+.cf button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#fff}
+.feat{display:block;width:100%;border:0;padding:0;border-radius:24px;overflow:hidden;background:#000;position:relative;aspect-ratio:16/10;box-shadow:var(--sh)}
+.feat video,.feat img{width:100%;height:100%;object-fit:cover;display:block}
+.feat .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 12px;background:linear-gradient(transparent,rgba(4,20,32,.88));color:#fff;text-align:left;display:flex;align-items:flex-end;gap:10px}
+.feat .cap div{flex:1}.feat .cap b{font:700 17px/1.2 var(--hd);display:block}.feat .cap small{font-size:12.5px;color:#d7ecf2}
+.feat .cap .num{font-size:30px;line-height:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tile{border:0;padding:0;background:#fff;border-radius:18px;overflow:hidden;text-align:left;box-shadow:var(--sh)}
+.tile .th{aspect-ratio:16/10}
+.tile .th .st{position:absolute;left:6px;bottom:6px;height:22px;font-size:11px}
+.tile .d{display:block;padding:8px 10px 10px}
+.tile b{font:600 13px/1.25 var(--hd);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile small{color:var(--mute);font-size:11.5px}
+.note{font-size:12px;color:var(--mute);margin:14px 2px 0}
+.note a{color:var(--aqua)}
+/* outlook */
+.trip{background:var(--ocean);color:#fff;border-radius:24px;padding:16px;margin-bottom:14px;display:grid;gap:10px}
+.trip .r1{display:flex;align-items:center;gap:10px}
+.trip .r1 b{font:700 16px var(--hd);flex:1}
+.trip p{margin:0;font-size:14.5px;line-height:1.4}
+.trip .tl i{height:12px}
+.trip .tlx{color:var(--mist)}
+.trip .go2{justify-self:start;height:44px;border-radius:999px;border:0;background:#fff;color:var(--ocean);font:700 14px var(--hd);padding:0 18px}
+.olh{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 8px;gap:8px}
+.olh h3{font-size:16px}.olh small{font:500 12px var(--bd);color:var(--mute)}
+.rows{background:#fff;border-radius:22px;box-shadow:var(--sh);padding:2px 14px;margin-bottom:14px}
+.row{display:block;width:100%;border:0;background:none;text-align:left;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .a{display:flex;align-items:center;gap:8px}
+.row .a b{font:700 14.5px/1.25 var(--hd);flex:1}
+.row .a .num{font-size:15px;white-space:nowrap}
+.row p{margin:4px 0 0;font-size:13px;color:var(--ink2)}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:0 2px 10px}
+.key span{display:flex;align-items:center;gap:5px}.key i{width:14px;height:8px;border-radius:2px}
+.rain{background:#fff;box-shadow:var(--sh);border-radius:22px;padding:16px;margin-bottom:14px}
+.rain b{font:700 14px var(--hd)}.rain p{margin:2px 0 0;font-size:13px;color:var(--ink2)}
+.plot{display:flex;align-items:flex-end;gap:3px;height:80px;margin-top:12px}
+.plot i{flex:1;background:var(--cyan);border-radius:4px 4px 1px 1px;min-height:2px}
+.plot i.f{opacity:.3}.plot i.now{background:var(--ocean)}
+.ax{display:flex;justify-content:space-between;font:500 11.5px var(--bd);margin-top:6px;color:var(--mute)}
+</style>
+  <section class="pane view" id="vCams" aria-label="Traffic cameras">
+   <div class="ph"><h2>Traffic cameras</h2><span class="chip" id="camN"></span></div>
+   <p class="lead">Night views from cameras at the monitored junctions, checked by AI against each bollard's reading.</p>
+   <div class="cf" id="cf"><button data-f="all" aria-pressed="true">All</button><button data-f="avoid" aria-pressed="false">Waterlogged</button><button data-f="caution" aria-pressed="false">Shallow water</button><button data-f="clear" aria-pressed="false">Clear</button></div>
+   <div id="cfeat"></div>
+   <div class="grid" id="cgrid"></div>
+   <p class="note">Footage: Wikimedia Commons contributors. Open a camera to see its credit.</p>
+  </section>
+  <section class="pane view" id="vOut" aria-label="Outlook">
+   <div class="ph"><h2>Outlook</h2><span class="chip" id="outT"></span></div>
+   <p class="lead">What each road will be like over the next two hours, worst first. Tap a road to see it on the map.</p>
+   <div class="trip" id="trip"></div>
+   <div class="olh"><h3>Roads we monitor</h3><small id="olN"></small></div>
+   <div class="key"><span><i style="background:#20A464"></i>Clear</span><span><i style="background:#F2B544"></i>Shallow</span><span><i style="background:#DC4545"></i>Waterlogged</span><span><i style="background:#c9d4da"></i>No data</span></div>
+   <div class="rows" id="rows"></div>
+   <div class="rain"><b>Rain over the city</b><p id="rainS"></p><div class="plot" id="plot"></div><div class="ax"><span>19:00</span><span>20:00</span><span>21:00</span><span>22:00</span></div></div>
+  </section>
+
+<style>
+.sh2{position:absolute;inset:0;z-index:38;background:rgba(7,59,92,.28);display:none;align-items:flex-end}
+.sh2.on{display:flex}
+.sh2 .in{background:#fff;width:100%;border-radius:30px 30px 0 0;padding:18px 18px 28px;max-height:90%;overflow-y:auto;scrollbar-width:none}
+.sh2 h2{font-size:22px;flex:1}
+.steps{display:grid;gap:12px;margin:14px 0}
+.stp{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start}
+.stp .n{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center;color:var(--aqua)}
+.stp .n svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stp b{font:700 15px var(--hd);display:block}.stp p{margin:2px 0 0;font-size:13.5px;color:var(--ink2)}
+.box{background:var(--cloud);border-radius:18px;padding:14px;font-size:13.5px;color:var(--ink2);margin-top:10px}
+.box b{color:var(--ocean)}
+.lg2{display:grid;gap:8px;margin-top:8px}.lg2 div{display:flex;gap:10px;align-items:center}.lg2 i{width:28px;height:8px;border-radius:4px;flex:none}
+.form{display:grid;gap:14px;margin-top:12px}
+.form label{font-size:13px;color:var(--ink2);display:grid;gap:6px;font-weight:600}
+.form select,.form textarea{background:var(--cloud);border:1px solid var(--line);border-radius:14px;padding:11px 12px;font-size:16px}
+.lv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lv button{min-height:60px;border-radius:16px;border:1px solid var(--line);background:#fff;font:600 14px var(--hd);text-align:left;padding:8px 12px}
+.lv button small{display:block;font:400 12px var(--bd);color:var(--mute)}
+.lv button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#fff}.lv button[aria-pressed=true] small{color:#e2f6fa}
+.big1{height:54px;border-radius:999px;border:0;font:700 16px var(--hd);background:var(--aqua);color:#fff;width:100%}
+.okm{background:#e3f5ec;border-radius:16px;padding:14px;margin-top:14px;font-size:13.5px;color:#145c3a}
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.langs button{min-height:64px;border-radius:18px;border:1px solid var(--line);background:#fff;text-align:left;padding:10px 14px;font:700 17px var(--hd)}
+.langs button small{display:block;font:500 12px var(--bd);color:var(--mute)}
+.langs button[aria-pressed=true]{border:2px solid var(--aqua);background:var(--soft)}
+.wel{position:absolute;inset:0;z-index:55;background:rgba(7,59,92,.4);display:none;align-items:center;justify-content:center;padding:18px}
+.wel.on{display:flex}
+.wel .in{background:#fff;border-radius:28px;padding:22px;max-width:380px;width:100%;max-height:100%;overflow-y:auto}
+.wel img{width:40px;height:auto}
+.wel h2{font-size:22px;margin:10px 0 4px}
+</style>
+  <div class="sh2" id="rep" role="dialog" aria-label="Report water"><div class="in">
+   <div class="ph"><h2>Report water</h2><button class="x" id="repX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+   <p class="lead" style="margin:0">Shown as unverified until a bollard, a camera or another rider backs it up. While riding, just say “report water here”.</p>
+   <form class="form" id="rform">
+    <label>Road <select id="rRoad"></select></label>
+    <div><span style="font-size:13px;color:var(--ink2);font-weight:600">Water level</span>
+     <div class="lv" id="rLv" style="margin-top:6px">
+      <button type="button" data-l="Ankle deep" aria-pressed="false">Ankle deep<small>Passable slowly</small></button>
+      <button type="button" data-l="Knee deep" aria-pressed="true">Knee deep<small>Two-wheelers avoid</small></button>
+      <button type="button" data-l="Not passable" aria-pressed="false">Not passable<small>Vehicles stalled</small></button>
+      <button type="button" data-l="Receding" aria-pressed="false">Receding<small>Water going down</small></button></div></div>
+    <label>Note (optional)<textarea id="rNote" rows="2" placeholder="e.g. drain grate covered with leaves"></textarea></label>
+    <button class="big1">Send report</button></form>
+   <div id="rDone"></div></div></div>
+  <div class="sh2" id="help" role="dialog" aria-label="How the forecast works"><div class="in">
+   <div class="ph"><h2>How the forecast works</h2><button class="x" id="helpX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+   <div class="steps">
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="3"/><path d="M12 7v4"/></svg></span><div><b>1. Bollards measure</b><p>A bollard beside each flood-prone drain checks how full the drain is and how much water is on the road, every minute.</p></div></div>
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><path d="M7 16a4 4 0 0 1-.5-8 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 17.5 16"/><path d="M8 19l1-2M12 20l1-2M16 19l1-2"/></svg></span><div><b>2. Add the rain to come</b><p>We take the rain forecast for the next two hours over each junction, from the weather radar.</p></div></div>
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><div><b>3. Run each drain forward</b><p>A small model of every drain plays the next two hours: how fast it fills, when water spills onto the road, and when it drains away.</p></div></div>
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/></svg></span><div><b>4. Colour the map</b><p>Move the slider and every monitored road takes the colour forecast for that time. It updates every minute as new readings arrive.</p></div></div>
+   </div>
+   <div class="box"><b>How sure is it?</b> Very reliable for the next 30 minutes. Up to an hour it is a good guide. Beyond that, rain can change, so check again before you leave. The bars under the slider show this.</div>
+   <div class="box"><b>What the colours mean</b><div class="lg2"><div><i style="background:#20A464"></i>Clear: no water on the road</div><div><i style="background:#F2B544"></i>Shallow water: under 10 cm, ride slowly</div><div><i style="background:#DC4545"></i>Waterlogged: 10 cm or more, avoid</div><div><i style="background:repeating-linear-gradient(90deg,#637780 0 6px,transparent 6px 10px)"></i>No data: sensor silent, treat with care</div></div></div>
+  </div></div>
+  <div class="sh2" id="langS" role="dialog" aria-label="Choose a language"><div class="in">
+   <div class="ph"><h2>Talk to me in…</h2><button class="x" id="langX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+   <p class="lead" style="margin:0">The co-driver listens and answers in this language. Place names stay as they are on signboards.</p>
+   <div class="langs" id="langs"></div>
+   <div class="box" id="engBox"></div>
+  </div></div>
+  <div class="wel" id="wel" role="dialog" aria-label="Welcome"><div class="in">
+   <img src="media/symbol.png" alt=""><h2>Welcome to AQUORA</h2>
+   <p class="lead" style="margin:0 0 4px">See which roads are under water, before you ride into them.</p>
+   <div class="steps">
+    <div class="stp"><span class="n" style="color:#DC4545"><svg viewBox="0 0 24 24"><path d="M4 18 20 6"/></svg></span><div><b>Red roads are flooded</b><p>Amber means shallow water, green means clear. Tap any coloured road for details.</p></div></div>
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><path d="M3 12h18M15 6l6 6-6 6"/></svg></span><div><b>Slide to see the future</b><p>The forecast slider shows how the roads will look over the next two hours.</p></div></div>
+    <div class="stp"><span class="n"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><div><b>Just ask, in your language</b><p>Tap the mic and ask “Is my route okay?” in English, Kannada, Hindi, Tamil, Telugu or Malayalam.</p></div></div>
+   </div>
+   <button class="big1" id="welOk">Got it</button></div></div>
+
+<style>
+.camv{position:absolute;inset:0;z-index:34;background:#041420;color:#fff;display:none;flex-direction:column;gap:12px;padding:56px 14px 20px;overflow-y:auto;scrollbar-width:none}
+.camv.on{display:flex}
+.cvh{display:flex;align-items:center;gap:10px}
+.cvh .rb{background:rgba(255,255,255,.1);color:#fff;box-shadow:none}
+.cvh .t{flex:1}.cvh b{font:700 17px/1.2 var(--hd);display:block}.cvh small{color:var(--mist);font-size:12px}
+#cvAI{font:700 13px var(--bd);color:#fff}#cvAI[aria-pressed=true]{background:var(--aqua)}
+.cvm{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:16/9;flex:none}
+.cvm video,.cvm img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cvm svg{position:absolute;inset:0;width:100%;height:100%}
+.osd{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;font:600 11px ui-monospace,Menlo,Consolas,monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.osd .lv2{display:flex;align-items:center;gap:5px}.osd .lv2 i{width:8px;height:8px;border-radius:50%;background:#ff4d4d;animation:bl 1.2s steps(2) infinite}
+.cvr{background:rgba(255,255,255,.06);border-radius:20px;padding:14px;display:grid;gap:10px;font-size:13px}
+.cvr .row2{display:flex;gap:6px;flex-wrap:wrap}
+.cvr .chip{background:rgba(167,223,234,.14);color:#fff}
+.cvr .k{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.cvr .k small{color:var(--mist);font-size:12px;display:block}
+.cvr .k .num{font-size:34px;line-height:1}.cvr .k .num small{display:inline;font-size:14px;letter-spacing:0}
+.cvc{font-size:11.5px;color:#9fb9c6;margin:0}.cvc a{color:var(--mist)}
+.cvb{display:grid;gap:12px}
+</style>
+  <div class="camv" id="camv" role="dialog" aria-label="Traffic camera">
+   <div class="cvh"><button class="rb" id="cvX" aria-label="Close camera"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div class="t"><b id="cvT">Camera</b><small id="cvS"></small></div><button class="rb" id="cvAI" aria-pressed="true" aria-label="Show or hide the AI overlay">AI</button></div>
+   <div class="cvm" id="cvm"></div>
+   <div class="cvb"><div class="cvr" id="cvr"></div><p class="cvc" id="cvc"></p></div>
+  </div>
+
+<style>
+.voice{position:absolute;left:0;right:0;bottom:0;height:78%;z-index:42;border-radius:32px 32px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding:14px 16px 18px;background:#fff;box-shadow:0 -20px 60px -20px rgba(7,59,92,.45)}
+.voice.on{transform:none}
+.vh{display:flex;align-items:center;gap:8px;position:relative}
+.vh::before{content:"";position:absolute;left:50%;top:-8px;width:40px;height:4px;border-radius:2px;background:#cfdde4;margin-left:-20px}
+.vh .t{flex:1}.vh b{font:700 16px var(--hd);display:block}.vh small{font-size:11.5px;color:var(--mute)}
+.vh .rb{width:42px;height:42px;background:var(--soft);box-shadow:none}
+.vh .rb[aria-pressed=false]{color:var(--mute)}
+.vh .lang{box-shadow:none;background:var(--soft);height:42px}
+.orbw{display:flex;align-items:center;gap:14px;margin:10px 0 4px}
+.orb{position:relative;width:64px;height:64px;flex:none;border:0;padding:0;background:none;border-radius:50%}
+.orb i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#A7DFEA,#22A9C7 45%,#087D9B 75%,#073B5C)}
+.orb i+i{inset:-8px;background:none;border:2px solid rgba(34,169,199,.35);opacity:0}
+.orb i+i+i{inset:-18px;border-color:rgba(34,169,199,.18)}
+.orb.listen i+i,.orb.speak i+i,.orb.think i+i{animation:ring 1.4s ease-out infinite}
+.orb.listen i+i+i,.orb.speak i+i+i{animation-delay:.5s}
+.orb.listen i:first-child{background:radial-gradient(circle at 35% 30%,#ffd0d0,#DC4545 60%,#8f2222)}
+.orb svg{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+@keyframes ring{from{opacity:.9;transform:scale(.85)}to{opacity:0;transform:scale(1.15)}}
+.vst{font:600 15px/1.3 var(--hd);color:var(--ocean)}.vst small{display:block;font:500 12.5px var(--bd);color:var(--mute)}
+.conv{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px 2px;scrollbar-width:none}
+.conv p{margin:0;max-width:88%;padding:11px 15px;border-radius:20px;font-size:15px;line-height:1.45}
+.conv .u{align-self:flex-end;background:var(--aqua);color:#fff;border-bottom-right-radius:6px}
+.conv .a{align-self:flex-start;background:var(--cloud);border-bottom-left-radius:6px}
+.conv .a small{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.sug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 0 10px}
+.sug button{flex:none;min-height:42px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:600;color:var(--ocean)}
+.vin{display:flex;gap:8px;align-items:center}
+.vin input{flex:1;height:52px;border-radius:999px;border:1px solid var(--line);background:var(--cloud);padding:0 18px;font-size:16px}
+.vin .mic{width:56px;height:56px;border-radius:50%;border:0;background:var(--aqua);color:#fff;display:grid;place-items:center;flex:none}
+.vin .mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.vnote{font-size:11.5px;color:var(--mute);text-align:center;margin-top:8px}
+.drvn{display:none;font-size:13px;color:var(--ink2);text-align:center;margin:4px 0 0}
+.scr.drv .voice .vin input{display:none}.scr.drv .voice .vin{justify-content:center}.scr.drv .voice .vin .mic{width:100%;border-radius:22px;height:64px;font:700 16px var(--hd);gap:10px;display:flex;justify-content:center;align-items:center}
+.scr.drv .voice .vin .mic::after{content:"Tap and speak"}
+.scr.drv .drvn{display:block}
+.scr.drv .sug{flex-wrap:wrap;overflow:visible}.scr.drv .sug button{min-height:52px;font-size:15px}
+.scr.drv .conv p{font-size:17px}
+</style>
+  <div class="voice" id="voice" role="dialog" aria-label="Voice co-driver">
+   <div class="vh"><div class="t"><b>Co-driver</b><small id="engL">Voice: device</small></div><button class="lang" id="langB2" aria-label="Language">EN</button><button class="rb" id="vMute" aria-pressed="true" aria-label="Speak answers aloud"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><button class="rb" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+   <div class="orbw"><button class="orb" id="orb" aria-label="Tap and speak"><i></i><i></i><i></i><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="vst" id="vst">Tap the circle and speak<small>or pick a question below</small></div></div>
+   <div class="conv" id="conv" aria-live="polite"></div>
+   <div class="sug" id="sug"></div>
+   <form class="vin" id="vform"><input id="vq" autocomplete="off" placeholder="Or type a question" aria-label="Ask the co-driver"><button class="mic" type="button" id="vMic" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></form>
+   <p class="drvn">Typing is off while you ride. Tap and speak.</p>
+  </div>
+  <div class="toast" id="toast"></div>
+
+<style>
+.nav{position:absolute;left:12px;right:12px;bottom:16px;height:72px;border-radius:999px;z-index:35;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:#fff;box-shadow:0 10px 30px -10px rgba(7,59,92,.35),0 0 0 1px rgba(7,59,92,.04)}
+.nav button{width:62px;height:58px;border-radius:999px;border:0;background:transparent;color:var(--mute);display:grid;place-items:center;align-content:center;gap:3px;font:600 10.5px var(--bd)}
+.nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav button[aria-selected=true]{background:var(--soft);color:var(--aqua)}
+.nav .vm{width:60px;height:60px;background:var(--aqua);color:#fff;box-shadow:0 10px 24px -8px rgba(8,125,155,.7)}
+.nav .vm svg{width:24px;height:24px}
+/* ---------- landscape ---------- */
+.scr.land{--rail:84px;--side:356px}
+.scr.land .sbar{display:none}
+.scr.land .nav{left:10px;top:10px;bottom:10px;right:auto;width:68px;height:auto;flex-direction:column;border-radius:34px;padding:8px 0}
+.scr.land .nav button{width:56px;height:54px}.scr.land .nav .vm{width:54px;height:54px}
+.scr.land .fade{right:auto;width:calc(var(--rail) + var(--side) + 70px);height:100%!important;background:linear-gradient(90deg,var(--cloud) 72%,rgba(243,248,250,0))}
+.scr.land .bar{top:10px;left:auto;right:10px}.scr.land .bar .brand{display:none}
+.scr.land .hero{top:12px;left:var(--rail);width:var(--side);right:auto}
+.scr.land .hero h1{font-size:19px}
+.scr.land .sheet{left:var(--rail);width:var(--side);right:auto;bottom:10px;top:auto;max-height:calc(100% - var(--heroH,120px) - 22px);box-shadow:var(--sh)}
+.scr.land .ctrls{top:auto;bottom:10px;right:10px}
+.scr.land.exp #vLive .ctrls{top:auto}
+.scr.land .expl{top:10px;left:calc(var(--rail) + var(--side) + 20px);transform:translateY(-80px)}
+.scr.land.exp .expl{transform:none}
+.scr.land .rtop{left:var(--rail);width:var(--side);right:auto;top:10px}
+.scr.land .why{left:var(--rail);width:var(--side);right:auto;bottom:10px;max-height:calc(100% - 210px)}
+.scr.land .ctrl{left:auto;right:12px;bottom:12px;gap:12px}
+.scr.land .ctrl .gob{width:70px;height:70px}
+.scr.land .turn{left:10px;width:var(--side);right:auto;top:10px}
+.scr.land .lane{left:10px;width:var(--side);right:auto;top:112px}
+.scr.land.drv .rtop{left:10px;top:166px}
+.scr.land .dbar{left:10px;width:var(--side);right:auto;bottom:10px}
+.scr.land .dbar button{min-height:70px}
+.scr.land .pane{padding:16px 18px 24px calc(var(--rail) + 14px)}
+.scr.land .voice{left:auto;right:0;top:0;bottom:0;width:380px;height:100%;border-radius:28px 0 0 28px;transform:translateX(105%)}
+.scr.land .voice.on{transform:none}
+.scr.land .camv{flex-direction:row;padding:14px 14px 14px calc(var(--rail) + 6px);align-items:flex-start;flex-wrap:wrap}
+.scr.land .camv .cvh{width:100%}.scr.land .cvm{width:58%}.scr.land .cvb{flex:1}
+.scr.land .sh2{align-items:center;justify-content:center}.scr.land .sh2 .in{max-width:520px;border-radius:28px;max-height:94%}
+.scr.land .toast{left:auto;right:12px;width:340px;top:12px}
+.scr.land #vOut .rows,.scr.land #vOut .trip{max-width:none}
+</style>
+  <nav class="nav" role="tablist" aria-label="App sections">
+   <button role="tab" data-t="live" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Live</button>
+   <button role="tab" data-t="route" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Route</button>
+   <button class="vm" id="navMic" aria-label="Co-driver, tap and speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+   <button role="tab" data-t="cams" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/></svg>Cameras</button>
+   <button role="tab" data-t="out" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Outlook</button>
+  </nav>
+ </div>
+</div>
+</div>
+
+<style>
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}
+.seg button{min-height:58px;border-radius:16px;border:1px solid var(--line);background:#fff;font:600 13px/1.2 var(--hd)}
+.seg button small{display:block;font:400 12px var(--bd);color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua);color:#fff}.seg button[aria-pressed=true] small{color:#e2f6fa}
+.ctl{display:grid;gap:2px;margin-bottom:10px}
+.ctl .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);font-weight:600}
+.ctl .lab b{color:var(--ocean);white-space:nowrap;font-weight:600}
+input[type=range].sl{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent}
+input[type=range].sl::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--mist),var(--cyan),var(--aqua))}
+input[type=range].sl::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--mist),var(--cyan),var(--aqua))}
+input[type=range].sl::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-8px;border:3px solid var(--aqua)}
+input[type=range].sl::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--aqua)}
+.play{display:flex;gap:8px;align-items:center;margin-bottom:18px}
+.play .pp2{min-width:104px;height:44px;border-radius:999px;border:0;font:700 14px var(--hd);background:var(--ocean);color:#fff}
+.play .sec{height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;padding:0 16px;font-weight:600}
+.play .sec[aria-pressed=true]{border-color:var(--aqua);color:var(--aqua)}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:10px}
+.ev select{background:var(--cloud);border:1px solid var(--line);border-radius:14px;height:44px;padding:0 10px;font-size:15px}
+.ev button,.clr{height:44px;border-radius:14px;border:1px solid var(--line);background:#fff;padding:0 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.sm{font-size:12px;color:var(--mute);margin:12px 0 0}
+@media(max-width:460px){.ev{grid-template-columns:1fr 1fr}.ev select{grid-column:1/3}}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:4px 0 16px}
+.flow div{background:var(--cloud);border-radius:14px;padding:10px 4px;text-align:center;font:600 12px var(--hd);position:relative}
+.flow div small{display:block;font:400 11.5px/1.25 var(--bd);color:var(--mute);margin-top:2px}
+.flow div:not(:last-child)::after{content:"";position:absolute;right:-7px;top:50%;width:8px;height:2px;background:var(--cyan)}
+.sstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.sstats div{background:var(--cloud);border-radius:16px;padding:10px 12px}
+.sstats b{font:500 24px var(--bd);display:block;letter-spacing:-.03em}
+.sstats small{color:var(--mute);font-size:12px}
+.feed{display:grid;gap:4px;max-height:430px;overflow:hidden;font-size:12.5px;font-variant-numeric:tabular-nums}
+.feed div{display:grid;grid-template-columns:42px 54px minmax(0,1fr);gap:8px;padding:7px 10px;border-radius:12px;background:var(--cloud);animation:in .4s ease}
+.feed div.hl{background:#e2f2f6}.feed div.vc{background:#e7f6ee}
+.feed span{color:var(--mute)}.feed span:last-child{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.cred{font-size:12px;color:var(--ink2);margin:0;padding-left:18px}
+.cred li{margin:3px 0}.cred a{color:var(--aqua)}
+.vstat{display:grid;gap:8px;font-size:13px;color:var(--ink2)}
+.vstat div{display:flex;gap:10px;align-items:flex-start;background:var(--cloud);border-radius:14px;padding:10px 12px}
+.vstat b{color:var(--ocean)}
+.vstat i{width:10px;height:10px;border-radius:50%;margin-top:4px;flex:none;background:#c9d4da}.vstat i.on{background:var(--ok)}
+</style>
+<div class="side" id="left">
+ <section class="card" id="scenes">
+  <h2>Scenes</h2>
+  <div class="scn" id="scnB">
+   <button data-s="ride">Ride home in the storm</button>
+   <button data-s="burst">Cloudburst now</button>
+   <button data-s="block">Drain blocked at Silk Board</button>
+   <button data-s="off">Agara bollard offline</button>
+   <button data-s="clear">Storm passes</button>
+   <button data-s="reset" class="rs">Start over</button>
+  </div>
+ </section>
+ <section class="card">
+  <h2>Storm simulator</h2>
+  <p class="sub">Drives every bollard on the map. The storm cell moves west to east across the city.</p>
+  <div class="seg" id="scen">
+   <button data-p="12" aria-pressed="false">Light shower<small>12 mm/h peak</small></button>
+   <button data-p="45" aria-pressed="true">Heavy evening<small>45 mm/h peak</small></button>
+   <button data-p="90" aria-pressed="false">Cloudburst<small>90 mm/h peak</small></button>
+  </div>
+  <div class="ctl"><div class="lab"><span>Peak intensity</span><b id="pkV">45 mm/h</b></div><input class="sl" type="range" id="pk" min="5" max="100" value="45" aria-label="Peak rain intensity"></div>
+  <div class="ctl"><div class="lab"><span>Storm clock</span><b id="tV">19:00</b></div><input class="sl" type="range" id="tm" min="0" max="180" value="0" aria-label="Storm time"></div>
+  <div class="play"><button class="pp2" id="pp">Pause</button><button class="sec" id="sp1" aria-pressed="true">1×</button><button class="sec" id="sp3" aria-pressed="false">4×</button></div>
+  <h2>Inject a fault</h2>
+  <p class="sub">See the system stay honest when hardware misbehaves.</p>
+  <div class="ev"><select id="evB" aria-label="Bollard"></select><button id="evBlock">Block inlet</button><button id="evOff">Take offline</button></div>
+  <button class="clr" id="evReset">Clear faults</button>
+  <p class="sm">Thresholds are illustrative: shallow from 3 cm or a drain above 85% full, waterlogged from 10 cm. Real thresholds are set per site with the road authority.</p>
+ </section>
+ <section class="card">
+  <h2>Voice engine</h2>
+  <p class="sub">What the co-driver is using right now.</p>
+  <div class="vstat" id="vstat"></div>
+ </section>
+</div>
+<div class="side" id="right">
+ <section class="card">
+  <h2>Central server</h2>
+  <p class="sub">What the backend receives, decides and pushes to every phone.</p>
+  <div class="flow"><div>Bollards<small>2 sensors each</small></div><div>Cameras<small>AI water check</small></div><div>Server<small>store, forecast</small></div><div>App<small>map, route</small></div><div>Voice<small>Saaras, Bulbul</small></div></div>
+  <div class="sstats"><div><b id="sOn">18</b><small>bollards online</small></div><div><b id="sRx">0</b><small>readings/min</small></div><div><b id="sWl">0</b><small>waterlogged</small></div></div>
+  <div class="feed" id="feed"></div>
+ </section>
+ <section class="card" id="credits">
+  <h2>Footage credits</h2>
+  <p class="sub">Real photos and video from Wikimedia Commons, cropped and colour-graded for the camera views.</p>
+  <ul class="cred" id="credl"></ul>
+ </section>
+</div>
+</main>
+<p class="foot" style="max-width:1400px;margin:0 auto;padding:0 max(4vw,16px) 40px;color:var(--mute);font-size:12.5px">Map data © OpenStreetMap contributors (ODbL). AQUORA brand: proposed concept identity. Bollard locations are approximate and every flood reading, battery level and report here is simulated for the prototype.</p>
+<script>
+{
+const MODE=document.body.dataset.mode||"full";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KX=Math.cos(12.925*Math.PI/180)*111320,KY=110574;
+const XY=(la,lo)=>[(lo-77.585)*KX,(12.965-la)*KY];
+const NS='http://www.w3.org/2000/svg';
+const BD=[
+['SB-01','Silk Board junction',12.9172,77.6229,1,['Outer Ring Road','Srinagar - Kanyakumari Highway',null],260,['silk']],
+['AG-04','Agara junction',12.9250,77.6470,.9,['Outer Ring Road','Sarjapur Road',null],230,['agara']],
+['SW-02','Sony World junction',12.9370,77.6265,.85,['Mahayogi Vemana Road','100 feet Road','80 Feet Road','Srinivagilu Main Road'],200,['sony']],
+['EJ-03','Ejipura signal',12.9440,77.6300,.8,['Ejipura Main Road'],220,['ejipura']],
+['BL-06','Bellandur, Ecospace',12.9265,77.6800,.75,['Outer Ring Road','Service Road',null],240,['bellandur','ecospace']],
+['IB-05','Iblur junction',12.9210,77.6660,.88,['Outer Ring Road','Sarjapura Road',null],230,['iblur']],
+['MD-08','Madiwala underpass',12.9230,77.6180,.65,['Hosur Road','Madiwala Underpass',null],220,['madiwala','underpass']],
+['BT-11','BTM, Udupi Garden',12.9165,77.6105,.55,['Outer Ring Road','16th Main Road',null],200,['btm','udupi']],
+['HS-07','HSR 19th Main',12.9110,77.6445,.55,['19th Main Road'],220,['19th']],
+['KD-09','Kudlu Gate',12.8915,77.6390,.5,['Hosur Road','Service Road'],220,['kudlu']],
+['HR-10','Haralur Road',12.9030,77.6640,.5,['Haralur Road'],300,['haralur']],
+['KB-13','Koramangala 80 Feet Road',12.9280,77.6330,.45,['80 Feet Road'],200,['koramangala']],
+['WP-12','Sarjapur Road, Wipro',12.9110,77.6855,.45,['Sarjapura Road'],220,['wipro','sarjapur']],
+['BM-14','Bommanahalli',12.9030,77.6300,.4,['Hosur Road','Service Road'],220,['bommanahalli','hosur']],
+['HS-15','HSR 24th Main',12.9100,77.6490,.3,['24th Main Road'],220,['24th','hsr']],
+['IN-16','Indiranagar 80 Feet Road',12.9745,77.6465,.85,['80 Feet Road'],260,['indiranagar','indira nagar','80 feet','80 ft']],
+['CM-17','100 Feet Road, Indiranagar',12.9786,77.6408,.7,['100 Feet Road','Chinmaya Mission Hospital Road'],240,['100 feet','cmh','chinmaya']],
+['DM-18','Domlur flyover',12.9609,77.6410,.6,['HAL Old Airport Road','100 Feet Road'],200,['domlur']]];
+const CAMS=new Set(['IN-16','CM-17','DM-18','SW-02','AG-04','IB-05','SB-01','MD-08','KB-13']);
+const PL=[['home','Home, HSR Layout',12.9100,77.6490,['home']],['work','Work, Sarjapur Road (Wipro)',12.9110,77.6855,['work','office','wipro']],['eco','Ecospace, Bellandur',12.9265,77.6800,['ecospace']],['forum','Forum Mall, Koramangala',12.9346,77.6113,['forum']],['sony','Sony World, Koramangala',12.9370,77.6265,['sony']],['ejipura','Ejipura',12.9440,77.6300,['ejipura']],['kor1','Koramangala 1st Block',12.9280,77.6330,['koramangala']],['indira','Indiranagar, 80 Feet Road',12.9750,77.6467,['indiranagar','indira nagar','80 feet']],['madiwala','Madiwala',12.9230,77.6180,['madiwala']],['btm','BTM Layout',12.9165,77.6105,['btm']],['silk','Silk Board',12.9172,77.6229,['silk']],['agara','Agara',12.9250,77.6470,['agara']],['iblur','Iblur',12.9210,77.6660,['iblur']],['haralur','Haralur Road',12.9030,77.6640,['haralur']],['kudlu','Kudlu Gate',12.8915,77.6390,['kudlu']],['bomma','Bommanahalli',12.9030,77.6300,['bommanahalli']]];
+const AREAS=[['Indiranagar',12.9770,77.6400],['Domlur',12.9590,77.6385],['Koramangala',12.9330,77.6230],['BTM Layout',12.9130,77.6080],['HSR Layout',12.9085,77.6420],['Bellandur',12.9330,77.6800],['Ejipura',12.9470,77.6340],['Iblur',12.9170,77.6700],['Haralur',12.8990,77.6610],['Bommanahalli',12.9000,77.6230],['Madiwala',12.9250,77.6150],['Kudlu',12.8930,77.6500]];
+const SPEED=[34,26,22,17];
+let G=null;
+
+/* ---------- load + decode ---------- */
+function dec(s){const o=[];let i=0,x=0,y=0,k=0,v=[0,0];while(i<s.length){let r=0,sh=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);v[k]=(r&1)?~(r>>1):r>>1;if(k){x+=v[0];y+=v[1];o.push([x,y])}k^=1}return o}
+async function loadMap(){const r=await fetch('map.json');const tot=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('loadp').textContent=Math.round(got/1024)+' KB'+(tot?' of '+Math.round(tot/1024)+' KB':'')}
+ const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}return JSON.parse(new TextDecoder().decode(buf))}
+
+function build(M){
+ const names=M.names;const ways=M.w.map(([c,n,f,s])=>({c,n:n>=0?names[n]:null,f,p:dec(s)}));
+ const byC={};for(const w of ways)(byC[w.c]=byC[w.c]||[]).push(w);
+ const dstr=(ws,close)=>ws.map(w=>'M'+w.p.map(q=>q[0]+' '+q[1]).join('L')+(close?'Z':'')).join('');
+ // graph
+ const vid=new Map(),vx=[],vy=[],adj=[],E=[];
+ const V=(x,y)=>{const k=x*40000+y;let i=vid.get(k);if(i===undefined){i=vx.length;vid.set(k,i);vx.push(x);vy.push(y);adj.push([])}return i};
+ for(const w of ways){if(w.c>3)continue;for(let j=1;j<w.p.length;j++){const a=V(w.p[j-1][0],w.p[j-1][1]),b=V(w.p[j][0],w.p[j][1]);if(a===b)continue;const e=E.length;E.push({a,b,len:Math.hypot(vx[b]-vx[a],vy[b]-vy[a]),c:w.c,n:w.n,br:!!(w.f&4),bo:-1,rep:null});adj[a].push([b,e]);if(!(w.f&1))adj[b].push([a,e])}}
+ // main component
+ const und=adj.map(()=>[]);E.forEach(e=>{und[e.a].push(e.b);und[e.b].push(e.a)});
+ const comp=new Int32Array(vx.length).fill(-1);let best=-1,bn=0,cid=0;
+ for(let s=0;s<vx.length;s++){if(comp[s]>=0)continue;const st=[s];comp[s]=cid;let n=0;while(st.length){const u=st.pop();n++;for(const v of und[u])if(comp[v]<0){comp[v]=cid;st.push(v)}}if(n>bn){bn=n;best=cid}cid++}
+ const near=(x,y,ok)=>{let bi=-1,bd=1e18;for(let i=0;i<vx.length;i++){if(comp[i]!==best||(ok&&!ok(i)))continue;const d=(vx[i]-x)**2+(vy[i]-y)**2;if(d<bd){bd=d;bi=i}}return bi};
+ return {ways,byC,dstr,vx,vy,adj,E,near,lakes:M.lakes};
+}
+
+/* ---------- simulation state ---------- */
+const C=6;let peak=45,T=0,playing=true,speed=1,reports=[],rainLog=[],toastT,fcMin=0;
+const B=BD.map(([id,place,la,lo,s,nm,rad,kw])=>({id,place,la,lo,s,nm,rad,kw,D:0,road:0,hist:[],blocked:false,off:false,last:0,shown:{road:0,D:0},batt:0,st:'clear',why:'',edges:[],x:0,y:0}));
+B.forEach(b=>b.cam=CAMS.has(b.id));
+const clock=t=>{const m=19*60+Math.round(t);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(((m%60)+60)%60).padStart(2,'0')};
+const rainAt=(t,x)=>{const tt=t-((x/13000)*30-6);return peak*Math.exp(-(((tt-50)/24)**2))};
+const rainNow=()=>rainAt(T,6500);
+function stepB(e,t,live){const r=rainAt(t,e.x);const inflow=r*e.s*0.06;
+ if(e.blocked){e.road+=inflow*0.85;e.D+=inflow*0.15}else e.D+=inflow;
+ e.D-=0.9*Math.sqrt(Math.max(e.D,0)/C);if(e.D<0)e.D=0;
+ if(e.D>C){e.road+=e.D-C;e.D=C}
+ const back=Math.min(e.road,e.blocked?0.08+0.004*e.road:0.1+0.03*e.road);e.road-=back;if(!e.blocked)e.D+=back*0.4;
+ if(!e.blocked&&e.road>0.6)e.D=Math.max(e.D,C*0.92);if(e.D>C)e.D=C;const dep=35*(1-Math.exp(-e.road/35));e.hist.push(dep);if(e.hist.length>12)e.hist.shift();
+ if(live&&!e.off){e.shown={road:dep,D:e.D};e.last=t}return dep}
+function stepModel(){for(const e of B)stepB(e,T,true);rainLog[Math.round(T)]=rainNow()}
+function statusOf(d,dp,rise,stale,blocked){if(stale)return'unknown';if(d>=3&&dp<30)return'unknown';if(d>=10)return'avoid';if(d>=3||dp>=85||rise>0.4)return'caution';return'clear'}
+function classify(e){const d=e.shown.road,dp=e.shown.D/C*100,h=e.hist,rise=h.length>5?(h[h.length-1]-h[h.length-6])/5:0,stale=T-e.last>4;
+ e.st=statusOf(d,dp,rise,stale);
+ e.why=stale?'No reading for '+Math.round(T-e.last)+' min. Treated as unknown, never as safe.':(d>=3&&dp<30)?'Sensors disagree: road is wet but the drain reads low. Inlet may be blocked; maintenance alerted.':e.st==='avoid'?'Road water above the avoid level.':e.st==='caution'?(d>=3?'Shallow water on the road.':dp>=85?'Drain nearly full; water may reach the road.':'Water rising quickly.'):'Road dry, drain within its normal band.'}
+function forecast(e,mins){const c={...e,hist:e.hist.slice()};let d=0;for(let k=1;k<=mins;k++)d=stepB(c,T+k,false);const h=c.hist,rise=h.length>5?(h[h.length-1]-h[h.length-6])/5:0;return {d,dp:c.D/C*100,st:statusOf(d,c.D/C*100,rise,false)}}
+function clearsIn(e){const c={...e,hist:e.hist.slice()};for(let k=1;k<=150;k++){const d=stepB(c,T+k,false);if(d<10&&k>1)return k}return null}
+const LABEL={clear:'Clear',caution:'Shallow water',avoid:'Waterlogged',unknown:'Status unknown',none:'No sensor'};
+const trend=e=>{const h=e.hist;if(T-e.last>4)return'no data';if(h.length<6)return'stable';const d=h[h.length-1]-h[h.length-6];return d>0.5?'rising':d<-0.5?'falling':'stable'};
+const stOf=e=>B[e.bo]?.st??'none';
+
+/* ---------- camera + smooth canvas basemap ---------- */
+const svg=$('map'),cvs=$('base'),bctx=cvs.getContext('2d',{alpha:false});let cam={x:5200,y:4500,m:14},camAnim,follow=false;const markers=[];
+const scrW=()=>svg.clientWidth||368,scrH=()=>svg.clientHeight||796;
+let BASE=null,GRID=null;// streets bucketed into 1.5 km cells, one Path2D per class per cell
+const PAL_L={bg:'#e9f0f3',park:'#d9ece3',water:'#A7DFEA',wline:'#8fd0de',res:'#ffffff',resF:'rgba(255,255,255,.75)',cs:'#cddde5',road:'#ffffff',mot:'#fffdf6'};
+const PAL_D={bg:'#0d1b27',park:'#10241f',water:'#11344f',wline:'#1b4c70',res:'#1c2e3d',resF:'rgba(28,46,61,.85)',cs:'#081119',road:'#2b4256',mot:'#3c566b'};
+let PAL=PAL_L;const CELL=1500;
+let rq=0,lastLab=0,busyT=0,settleT=0,tweening=false;
+let FLAT=null;function buildGrid(ways){GRID={};FLAT={};for(const w of ways){if(!w.p||!w.p.length)continue;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of w.p){if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
+ const g=GRID[w.c]||(GRID[w.c]=new Map());const close=w.c>=7;
+ for(let cx=Math.floor(x0/CELL);cx<=Math.floor(x1/CELL);cx++)for(let cy=Math.floor(y0/CELL);cy<=Math.floor(y1/CELL);cy++){const k=cx+','+cy;let p=g.get(k);if(!p){p=new Path2D();g.set(k,p)}
+  p.moveTo(w.p[0][0],w.p[0][1]);for(let i=1;i<w.p.length;i++)p.lineTo(w.p[i][0],w.p[i][1]);if(close)p.closePath();
+  const fc=FLAT[w.c]||(FLAT[w.c]={});const f=fc[k]||(fc[k]={xy:[],st:[]});f.st.push(f.xy.length);for(const q of w.p)f.xy.push(q[0],q[1])}}
+ initWorker()}
+const plate=document.createElement('canvas'),pctx=plate.getContext('2d',{alpha:false});let PS=null;
+function renderPlate(){const W=scrW(),H=scrH(),dpr=Math.min(2,devicePixelRatio||1),K=1.8;const pw=W*K,ph=H*K,m=cam.m;const x0=cam.x-pw/2*m,y0=cam.y-ph/2*m;
+ const PW=Math.round(pw*dpr),PH=Math.round(ph*dpr);if(plate.width!==PW||plate.height!==PH){plate.width=PW;plate.height=PH}
+ const c=pctx;c.setTransform(1,0,0,1,0,0);c.fillStyle=PAL.bg;c.fillRect(0,0,PW,PH);PS={x0,y0,m,w:pw,h:ph};if(!GRID)return;
+ const s=dpr/m;c.setTransform(s,0,0,s,-x0*s,-y0*s);c.lineCap='round';c.lineJoin='round';
+ const cx0=Math.floor(x0/CELL),cy0=Math.floor(y0/CELL),cx1=Math.floor((x0+pw*m)/CELL),cy1=Math.floor((y0+ph*m)/CELL);
+ const each=(cls,fn)=>{const g=GRID[cls];if(!g)return;for(let cx=cx0;cx<=cx1;cx++)for(let cy=cy0;cy<=cy1;cy++){const p=g.get(cx+','+cy);if(p)fn(p)}};
+ const z=m<4?1.7:m<8?1.25:1,px=v=>v*z*m;
+ c.fillStyle=PAL.park;each(8,p=>c.fill(p));c.fillStyle=PAL.water;each(7,p=>c.fill(p));c.strokeStyle=PAL.wline;c.lineWidth=m;each(7,p=>c.stroke(p));
+ if(m<11){c.strokeStyle=m<7?PAL.res:PAL.resF;c.lineWidth=px(.9);each(4,p=>c.stroke(p))}
+ c.strokeStyle=PAL.cs;for(const [i,w] of [[2,3.4],[1,4.4],[0,5.4]]){c.lineWidth=px(w);each(i,p=>c.stroke(p))}
+ c.strokeStyle=PAL.road;for(const [i,w] of [[3,1.7],[2,2.2],[1,3]]){c.lineWidth=px(w);each(i,p=>c.stroke(p))}
+ c.strokeStyle=PAL.mot;c.lineWidth=px(3.8);each(0,p=>c.stroke(p))}
+const WSRC=`let G={},PAL=null;
+onmessage=e=>{const d=e.data;
+ if(d.t==='init'){try{if(typeof OffscreenCanvas==='undefined')throw 0;new OffscreenCanvas(2,2).getContext('2d');for(const c in d.cells){const m=new Map();for(const k in d.cells[c]){const {xy,st,cl}=d.cells[c][k];const p=new Path2D();for(let i=0;i<st.length;i++){const a=st[i],b=i+1<st.length?st[i+1]:xy.length;p.moveTo(xy[a],xy[a+1]);for(let j=a+2;j<b;j+=2)p.lineTo(xy[j],xy[j+1]);if(cl)p.closePath()}m.set(k,p)}G[c]=m}postMessage({t:'ready'})}catch(_){postMessage({t:'fail'})}return}
+ if(d.t==='draw'){const S=d.spec,P=d.pal,CELL=d.cell;const PW=Math.round(S.w*S.dpr),PH=Math.round(S.h*S.dpr);const cv=new OffscreenCanvas(PW,PH),c=cv.getContext('2d',{alpha:false});
+  c.fillStyle=P.bg;c.fillRect(0,0,PW,PH);const m=S.m,s=S.dpr/m;c.setTransform(s,0,0,s,-S.x0*s,-S.y0*s);c.lineCap='round';c.lineJoin='round';
+  const cx0=Math.floor(S.x0/CELL),cy0=Math.floor(S.y0/CELL),cx1=Math.floor((S.x0+S.w*m)/CELL),cy1=Math.floor((S.y0+S.h*m)/CELL);
+  const each=(cls,fn)=>{const g=G[cls];if(!g)return;for(let cx=cx0;cx<=cx1;cx++)for(let cy=cy0;cy<=cy1;cy++){const p=g.get(cx+','+cy);if(p)fn(p)}};
+  const z=m<4?1.7:m<8?1.25:1,px=v=>v*z*m;
+  c.fillStyle=P.park;each(8,p=>c.fill(p));c.fillStyle=P.water;each(7,p=>c.fill(p));c.strokeStyle=P.wline;c.lineWidth=m;each(7,p=>c.stroke(p));
+  if(m<11){c.strokeStyle=m<7?P.res:P.resF;c.lineWidth=px(.9);each(4,p=>c.stroke(p))}
+  c.strokeStyle=P.cs;for(const [i,w] of [[2,3.4],[1,4.4],[0,5.4]]){c.lineWidth=px(w);each(i,p=>c.stroke(p))}
+  c.strokeStyle=P.road;for(const [i,w] of [[3,1.7],[2,2.2],[1,3]]){c.lineWidth=px(w);each(i,p=>c.stroke(p))}
+  c.strokeStyle=P.mot;c.lineWidth=px(3.8);each(0,p=>c.stroke(p));
+  const bmp=cv.transferToImageBitmap();postMessage({t:'plate',id:d.id,bmp,spec:S},[bmp])}};`;
+let WK=null,wkReady=false,inflight=false,pendingP=false,rid=0,plateImg=null;
+function initWorker(){try{const cells={};for(const c in FLAT){cells[c]={};for(const k in FLAT[c]){const f=FLAT[c][k];cells[c][k]={xy:new Float32Array(f.xy),st:new Uint32Array(f.st),cl:+c>=7}}}
+ WK=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));
+ WK.onmessage=e=>{const d=e.data;if(d.t==='ready'){wkReady=true;return}if(d.t==='fail'){WK.terminate();WK=null;return}
+  if(d.t==='plate'){inflight=false;if(plateImg&&plateImg!==plate&&plateImg.close)plateImg.close();plateImg=d.bmp;PS=d.spec;blit();if(pendingP){pendingP=false;askPlate()}}};
+ WK.onerror=()=>{WK=null;wkReady=false};
+ WK.postMessage({t:'init',cells})}catch(_){WK=null}FLAT=null}
+function spec(){const W=scrW(),H=scrH(),dpr=Math.min(2,devicePixelRatio||1),K=1.8;const pw=W*K,ph=H*K,m=cam.m;return {x0:cam.x-pw/2*m,y0:cam.y-ph/2*m,m,w:pw,h:ph,dpr}}
+function askPlate(sync){if(sync||!WK||!wkReady){renderPlate();plateImg=plate;return}if(inflight){pendingP=true;return}inflight=true;WK.postMessage({t:'draw',id:++rid,spec:spec(),pal:PAL,cell:CELL})}
+const busy=()=>ptrs.size>0||tweening||performance.now()-busyT<140;
+function blit(){const W=scrW(),H=scrH(),dpr=Math.min(2,devicePixelRatio||1);const cw=Math.round(W*dpr),ch=Math.round(H*dpr);if(cvs.width!==cw||cvs.height!==ch){cvs.width=cw;cvs.height=ch}
+ const m=cam.m,vx0=cam.x-W/2*m,vy0=cam.y-H/2*m;const c=bctx;c.setTransform(1,0,0,1,0,0);c.fillStyle=PAL.bg;c.fillRect(0,0,cw,ch);if(!PS||!plateImg)return;
+ const sc=PS.m/m;c.drawImage(plateImg,(PS.x0-vx0)/m*dpr,(PS.y0-vy0)/m*dpr,PS.w*sc*dpr,PS.h*sc*dpr)}
+function drawCanvas(force){const W=scrW(),H=scrH();const m=cam.m,vx0=cam.x-W/2*m,vy0=cam.y-H/2*m,vx1=vx0+W*m,vy1=vy0+H*m;
+ if(force||!PS||!plateImg){askPlate(true)}
+ else{const r=m/PS.m;const ix=Math.max(0,Math.min(vx1,PS.x0+PS.w*PS.m)-Math.max(vx0,PS.x0)),iy=Math.max(0,Math.min(vy1,PS.y0+PS.h*PS.m)-Math.max(vy0,PS.y0));const cov=ix*iy/((vx1-vx0)*(vy1-vy0));
+  const edge=vx0-PS.x0<W*m*.15||vy0-PS.y0<H*m*.15||PS.x0+PS.w*PS.m-vx1<W*m*.15||PS.y0+PS.h*PS.m-vy1<H*m*.15;
+  if(cov<.999||r<.6||r>1.7||(edge&&WK&&wkReady)){if(WK&&wkReady)askPlate();else if(!busy()||cov<.55||r<.45||r>2.4)askPlate(true)}}
+ blit();
+ clearTimeout(settleT);if(PS&&Math.abs(Math.log(PS.m/m))>.03)settleT=setTimeout(()=>{if(!busy())askPlate(!WK)},170)}
+function setTheme(dark){PAL=dark?PAL_D:PAL_L;PS=null;plateImg=null;applyCamNow()}
+function render(){rq=0;try{render0()}catch(e){console.error('render',e)}}
+function render0(){if(!isFinite(cam.x)||!isFinite(cam.y)||!isFinite(cam.m)||cam.m<=0){cam={x:5200,y:4500,m:14}}const W=scrW(),H=scrH();
+ svg.setAttribute('viewBox',`${cam.x-W/2*cam.m} ${cam.y-H/2*cam.m} ${W*cam.m} ${H*cam.m}`);drawCanvas();
+ const pz=cam.m>16?.62:cam.m>10?.76:cam.m>6?.9:1;const x0=cam.x-W/2*cam.m,y0=cam.y-H/2*cam.m;
+ const now=performance.now();const relab=now-lastLab>120||!ptrs.size;
+ if(relab){lastLab=now;const pins=markers.filter(k=>k.pin).map(k=>[(k.x-x0)/cam.m,(k.y-y0)/cam.m]);const placed=[];
+  for(const k of markers.filter(q=>q.lab).sort((p,q)=>q.lab-p.lab)){let dy=0,ok=false;const sx=(k.x-x0)/cam.m,sy=(k.y-y0)/cam.m,hw=k.w/2;
+   if(sx>-hw&&sx<W+hw&&sy>-10&&sy<H+10){for(const d of[0,-20,20,-36,36]){const yy=sy+d;if(pins.some(p=>Math.abs(p[0]-sx)<hw+13&&Math.abs(p[1]-yy)<19*pz+7))continue;if(placed.some(q=>Math.abs(q[0]-sx)<(q[2]+hw)&&Math.abs(q[1]-yy)<14))continue;dy=d;placed.push([sx,yy,hw]);ok=true;break}}
+   k.dy=dy;k.el.style.opacity=ok?1:0}}
+ for(const k of markers)k.el.setAttribute('transform',`translate(${k.x} ${k.y}) scale(${cam.m*(k.pin?pz:1)})${k.dy?` translate(0 ${k.dy})`:''}${k.r!=null?' rotate('+k.r+')':''}`);
+ svg.style.setProperty('--z',cam.m<4?1.7:cam.m<8?1.25:1);svg.dataset.z=cam.m>7?'far':'near'}
+function applyCam(){if(!rq)rq=requestAnimationFrame(render)}
+function applyCamNow(){cancelAnimationFrame(rq);render()}
+const clampM=m=>Math.min(30,Math.max(0.5,m));
+function tweenCam(to,ms=500){const from={...cam},t0=performance.now();cancelAnimationFrame(camAnim);cancelAnimationFrame(fling);tweening=true;const go=n=>{const p=Math.min(1,(n-t0)/ms),q=1-(1-p)**3;if(p>=1)tweening=false;cam={x:from.x+(to.x-from.x)*q,y:from.y+(to.y-from.y)*q,m:Math.exp(Math.log(from.m)+(Math.log(to.m)-Math.log(from.m))*q)};render();if(p<1)camAnim=requestAnimationFrame(go)};if(ms<=0){tweening=false;cam={...to};render();return}camAnim=requestAnimationFrame(go)}
+function fitBox(x0,y0,x1,y1,ins,ms){const W=scrW(),H=scrH();const [t,r,b,l]=ins;const bw=Math.max(x1-x0,300),bh=Math.max(y1-y0,300);const m=clampM(Math.max(bw/Math.max(80,W-l-r),bh/Math.max(80,H-t-b)));const cxw=l+(W-l-r)/2,cyw=t+(H-t-b)/2;tweenCam({x:(x0+x1)/2-(cxw-W/2)*m,y:(y0+y1)/2-(cyw-H/2)*m,m},ms)}
+// gestures: pan, pinch at the fingers, fling, double-tap, wheel/trackpad, keys
+const ptrs=new Map();let dragMoved=0,pinch0=null,fling=0,vel={x:0,y:0,t:0},lastTap=0,onMapTap=null,onMapDrag=null;
+const rel=e=>{const r=svg.getBoundingClientRect();return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}};
+svg.addEventListener('pointerdown',e=>{if(e.button>0)return;cancelAnimationFrame(fling);cancelAnimationFrame(camAnim);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});if(ptrs.size===1){dragMoved=0;vel={x:0,y:0,t:performance.now()}}
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const r=svg.getBoundingClientRect();const mx=(a.x+b.x)/2-r.left-r.width/2,my=(a.y+b.y)/2-r.top-r.height/2;pinch0={d:Math.hypot(a.x-b.x,a.y-b.y),m:cam.m,wx:cam.x+mx*cam.m,wy:cam.y+my*cam.m};dragMoved=99}});
+svg.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];const r=svg.getBoundingClientRect();const mx=(a.x+b.x)/2-r.left-r.width/2,my=(a.y+b.y)/2-r.top-r.height/2;busyT=performance.now();cam.m=clampM(pinch0.m*pinch0.d/Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)));cam.x=pinch0.wx-mx*cam.m;cam.y=pinch0.wy-my*cam.m;follow=false;applyCam();return}
+ dragMoved+=Math.abs(dx)+Math.abs(dy);if(dragMoved>6){if(!svg.hasPointerCapture(e.pointerId)){try{svg.setPointerCapture(e.pointerId)}catch(_){}svg.classList.add('drag');onMapDrag&&onMapDrag()}
+  busyT=performance.now();follow=false;cam.x-=dx*cam.m;cam.y-=dy*cam.m;const t=performance.now(),dt=Math.max(1,t-vel.t);vel={x:.8*vel.x+.2*(dx/dt),y:.8*vel.y+.2*(dy/dt),t};applyCam()}});
+const up=e=>{const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=null;if(ptrs.size)return;svg.classList.remove('drag');
+ if(dragMoved<=6&&p&&e.type==='pointerup'){const now=performance.now();const pt=rel(e);
+  if(now-lastTap<300){lastTap=0;tweenCam({x:cam.x+pt.x*cam.m*.4,y:cam.y+pt.y*cam.m*.4,m:clampM(cam.m*.6)},280);return}lastTap=now;
+  const hit=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.closest&&el.closest('[data-b]'));setTimeout(()=>{if(lastTap===now&&onMapTap)onMapTap(hit?+hit.closest('[data-b]').dataset.b:null)},hit?0:260);return}
+ if(e.type==='pointerup'&&performance.now()-vel.t<60&&Math.hypot(vel.x,vel.y)>.25){let vx=vel.x,vy=vel.y,t0=performance.now();const go=n=>{const dt=n-t0;t0=n;vx*=Math.pow(.94,dt/16);vy*=Math.pow(.94,dt/16);busyT=performance.now();cam.x-=vx*dt*cam.m;cam.y-=vy*dt*cam.m;render();if(Math.hypot(vx,vy)>.02)fling=requestAnimationFrame(go)};fling=requestAnimationFrame(go)}};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('wheel',e=>{e.preventDefault();busyT=performance.now();follow=false;cancelAnimationFrame(fling);const pt=rel(e);const wx=cam.x+pt.x*cam.m,wy=cam.y+pt.y*cam.m;
+ const wheelish=e.deltaMode!==0||(e.deltaX===0&&Math.abs(e.deltaY)>=50&&Number.isInteger(e.deltaY));
+ if(e.ctrlKey||wheelish){cam.m=clampM(cam.m*Math.exp(e.deltaY*(e.ctrlKey?.01:.0015)));cam.x=wx-pt.x*cam.m;cam.y=wy-pt.y*cam.m}
+ else{cam.x+=e.deltaX*cam.m;cam.y+=e.deltaY*cam.m}onMapDrag&&onMapDrag();applyCam()},{passive:false});
+svg.addEventListener('keydown',e=>{const s=60*cam.m;const k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(k){e.preventDefault();follow=false;tweenCam({x:cam.x+k[0],y:cam.y+k[1],m:cam.m},180)}else if(e.key==='+'||e.key==='=')zoomBy(.6);else if(e.key==='-')zoomBy(1.6)});
+const zoomBy=f=>{follow=false;tweenCam({...cam,m:clampM(cam.m*f)},260)};
+$('zi').onclick=()=>zoomBy(.6);$('zo').onclick=()=>zoomBy(1.6);
+new ResizeObserver(()=>applyCamNow()).observe(svg);
+
+/* ---------- routing ---------- */
+function heapPush(h,x){h.push(x);let i=h.length-1;while(i){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}}
+function heapPop(h){const t=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){let a=2*i+1,b=a+1,m=i;if(a<h.length&&h[a][0]<h[m][0])m=a;if(b<h.length&&h[b][0]<h[m][0])m=b;if(m===i)break;[h[m],h[i]]=[h[i],h[m]];i=m}}return t}
+const MULT={clear:1,none:1,caution:1.5,unknown:1.8,avoid:3.5};
+const eTime=(e,wet)=>{const base=e.len/(SPEED[e.c]/3.6);if(!wet)return base;const s=stOf(e);let m=MULT[s];if(e.rep&&T-e.rep.t<40&&e.rep.level!=='Receding')m=Math.max(m,e.rep.level==='Not passable'?3:1.5);return base*m};
+const eCost=(e,mode)=>mode==='usual'?eTime(e,false):eTime(e,true)+(stOf(e)==='avoid'?2400:stOf(e)==='unknown'?240:0);
+function dijkstra(s,t,mode){const n=G.vx.length,d=new Float64Array(n).fill(Infinity),pe=new Int32Array(n).fill(-1),pv=new Int32Array(n).fill(-1);d[s]=0;const h=[[0,s]];
+ while(h.length){const [c,u]=heapPop(h);if(u===t)break;if(c>d[u])continue;for(const [v,ei] of G.adj[u]){const nc=c+eCost(G.E[ei],mode);if(nc<d[v]){d[v]=nc;pe[v]=ei;pv[v]=u;heapPush(h,[nc,v])}}}
+ if(d[t]===Infinity)return null;const verts=[t],edges=[];let u=t;while(u!==s){edges.unshift(pe[u]);u=pv[u];verts.unshift(u)}return mkRoute(verts,edges)}
+function mkRoute(verts,edges){const pts=verts.map(v=>[G.vx[v],G.vy[v]]);const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ const r={verts,edges,pts,cum,len:cum[cum.length-1]};r.man=maneuvers(r);return r}
+const rTime=(r,from=0)=>{let t=0;for(let i=0;i<r.edges.length;i++){if(r.cum[i+1]<=from)continue;const e=G.E[r.edges[i]];const f=r.cum[i]>=from?1:(r.cum[i+1]-from)/e.len;t+=eTime(e,true)*f}return t/60};
+const rBad=(r,from=0,sts=['avoid','unknown','caution'])=>{const o=[];for(let i=0;i<r.edges.length;i++){if(r.cum[i+1]<from)continue;const e=G.E[r.edges[i]];const b=B[e.bo];if(b&&sts.includes(b.st)&&!o.find(q=>q.b===b))o.push({b,at:r.cum[i]})}return o};
+const bearing=(a,b)=>Math.atan2(b[0]-a[0],-(b[1]-a[1]))*180/Math.PI;
+function maneuvers(r){const g=[];for(let i=0;i<r.edges.length;i++){const e=G.E[r.edges[i]];const n=e.n||'';if(g.length&&(g[g.length-1].n===n||(!n&&r.cum[i+1]-g[g.length-1].s<0)))continue;g.push({n,s:r.cum[i],i})}
+ const m=[];for(let k=0;k<g.length;k++){const q=g[k];const len=(k+1<g.length?g[k+1].s:r.len)-q.s;if(!q.n&&len<220&&m.length)continue;if(m.length&&m[m.length-1].n===q.n)continue;
+  let turn='Head';if(k>0){const i=q.i;const a=r.pts[Math.max(0,i-1)],b=r.pts[i],c=r.pts[Math.min(r.pts.length-1,i+1)];let dd=bearing(b,c)-bearing(a,b);while(dd>180)dd-=360;while(dd<-180)dd+=360;const s=dd>0?'right':'left',ad=Math.abs(dd);turn=ad<22?'Continue':ad<55?'Keep '+s:ad<150?'Turn '+s:'Make a U-turn'}
+  m.push({n:q.n,at:q.s,turn,i:q.i})}return m}
+const rname=n=>n||'the service road';
+const lc=s=>s.charAt(0).toLowerCase()+s.slice(1);
+const instr=m=>m.turn==='Head'?'Head out on '+rname(m.n):m.turn==='Continue'?'Continue onto '+rname(m.n):m.turn.startsWith('Make')?m.turn+' onto '+rname(m.n):m.turn+' onto '+rname(m.n);
+const fmtD=d=>d<950?Math.max(50,Math.round(d/50)*50)+' m':(d/1000).toFixed(1)+' km';
+const sayD=d=>d<950?Math.max(50,Math.round(d/50)*50)+' metres':(d/1000).toFixed(1)+' kilometres';
+const ptAt=(r,D)=>{let lo=0,hi=r.cum.length-1;while(lo<hi-1){const mid=(lo+hi)>>1;if(r.cum[mid]<=D)lo=mid;else hi=mid}const f=(D-r.cum[lo])/((r.cum[hi]-r.cum[lo])||1);const a=r.pts[lo],b=r.pts[hi];return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,i:lo,brg:bearing(a,b)}};
+
+/* ---------- trip state ---------- */
+let P={},R={from:'home',to:'work',cur:null,usual:null,nav:false,D:0,Dv:0,arr:false,warned:{},lastMan:-1};
+let planK='';function plan(){if(R.nav)return;const k=R.from+R.to+B.map(b=>b.st[0]).join('')+peak;if(k===planK&&R.cur)return;planK=k;R.cur=dijkstra(P[R.from].v,P[R.to].v,'dry');R.usual=dijkstra(P[R.from].v,P[R.to].v,'usual')}
+const sameR=(a,b)=>a&&b&&a.edges.join()===b.edges.join();
+const pathD=(r,from=0)=>{const o=[];if(from>0){const q=ptAt(r,from);o.push([q.x,q.y])}for(let i=0;i<r.pts.length;i++){if(r.cum[i]<=from)continue;o.push(r.pts[i])}return o.length?'M'+o.map(p=>p[0].toFixed(0)+' '+p[1].toFixed(0)).join('L'):''};
+let endK=null,startK=null,puckK=null;
+/* ---------- overlay drawing (basemap is on canvas) ---------- */
+const mk=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);if(parent)parent.appendChild(el);return el};
+const marker=(parent,x,y,html,r)=>{const g=mk('g',{},parent);g.innerHTML=html;const k={el:g,x,y,r};markers.push(k);return k};
+let L={};
+const COL={clear:'#20A464',caution:'#F2B544',avoid:'#DC4545',unknown:'#637780'};
+const ICON={avoid:'<path d="M0-5.5C-2.6-2.2-3.8 0-3.8 1.6a3.8 3.8 0 0 0 7.6 0C3.8 0 2.6-2.2 0-5.5z" fill="#fff"/>',caution:'<path d="M0-5v5.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cy="4.4" r="1.4" fill="#fff"/>',clear:'<path d="M-3.6.2-1 2.8 3.8-2.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',unknown:'<path d="M-2.4-2.4a2.5 2.5 0 1 1 3.4 2.3c-.8.4-1 .9-1 1.7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cy="4.6" r="1.2" fill="#fff"/>'};
+function drawBase(){
+ buildGrid(G.ways);BASE=1;PS=null;
+ svg.innerHTML=`<defs><radialGradient id="rg"><stop offset="0" stop-color="#22A9C7" stop-opacity=".22"/><stop offset="1" stop-color="#22A9C7" stop-opacity="0"/></radialGradient><filter id="ds" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#073B5C" flood-opacity=".28"/></filter></defs>
+ <style>#map .fl{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}#map .flow{animation:fw 1.2s steps(6) infinite}@keyframes fw{to{stroke-dashoffset:-20}}#map text{paint-order:stroke;stroke:#F3F8FA;stroke-width:3.5px;stroke-linejoin:round}#map[data-z=far] .tag.c{display:none}#map.drag .flow,#map.drag .rip{animation-play-state:paused}</style>`;
+ L.rain=mk('g',{},svg);L.cell=mk('ellipse',{cx:0,cy:4500,rx:6500,ry:9000,fill:'url(#rg)'},L.rain);
+ L.flood=mk('g',{},svg);L.usual=mk('g',{},svg);L.route=mk('g',{},svg);L.lab=mk('g',{},svg);L.mk=mk('g',{},svg);L.pin=mk('g',{},svg);L.puck=mk('g',{},svg);
+ const seen={};for(const [n,x,y,a] of G.lakes.sort((p,q)=>q[3]-p[3])){if(seen[n])continue;seen[n]=1;if(a<90000)continue;const k=marker(L.lab,x,y,`<text text-anchor="middle" font-size="10.5" font-family="Inter,sans-serif" font-style="italic" font-weight="500" fill="#087D9B">${esc(n)}</text>`);k.lab=1;k.w=n.length*6+8}
+ for(const [n,la,lo] of AREAS){const [x,y]=XY(la,lo);const k=marker(L.lab,x,y,`<text text-anchor="middle" font-size="12" font-family="Manrope,sans-serif" font-weight="700" fill="#4f6d80">${esc(n)}</text>`);k.lab=2;k.w=n.length*7.2+8}
+ for(const b of B){const d=b.edges.map(i=>{const e=G.E[i];return `M${G.vx[e.a]} ${G.vy[e.a]}L${G.vx[e.b]} ${G.vy[e.b]}`}).join('');
+  b.gl=mk('path',{d,class:'fl',stroke:'#DC4545','stroke-width':15,opacity:0},L.flood);
+  b.ln=mk('path',{d,class:'fl',stroke:'#20A464','stroke-width':4,'data-b':B.indexOf(b)},L.flood);
+  b.fw=mk('path',{d,class:'fl flow',stroke:'#fff','stroke-width':1.6,'stroke-dasharray':'2 8',opacity:0},L.flood);
+  const k=marker(L.mk,b.x,b.y,`<circle class="rip" r="15" fill="none" stroke="#DC4545" stroke-width="2" opacity="0"/><g class="tag" filter="url(#ds)" opacity="0"><rect x="6" y="-10" height="20" rx="10" fill="#fff"/><text x="16" y="4.2" font-size="11.5" font-family="Inter,sans-serif" font-weight="600" fill="#073B5C" style="stroke:none"></text></g><g filter="url(#ds)" class="pn"><circle r="10" fill="#20A464" stroke="#fff" stroke-width="2.5"/><g class="ic"></g></g><rect x="-18" y="-18" width="60" height="36" fill="transparent" data-b="${B.indexOf(b)}" style="cursor:pointer"/>`);
+  k.pin=true;b.mk=k.el}
+ L.hit=mk('g',{},svg);
+ for(const b of B)mk('path',{d:b.ln.getAttribute('d'),class:'fl',stroke:'transparent','stroke-width':26,'data-b':B.indexOf(b),style:'cursor:pointer'},L.hit);
+ applyCamNow()}
+const sAt=b=>fcMin?(b.fc?.st||b.st):b.st;
+const dAt=b=>fcMin?(b.fc?.d??b.shown.road):b.shown.road;
+function paint(){
+ for(const b of B){const s=sAt(b),d=dAt(b);
+  b.ln.setAttribute('stroke',COL[s]);b.ln.setAttribute('stroke-width',s==='avoid'?7:s==='clear'?3.6:5.4);b.ln.setAttribute('stroke-dasharray',s==='unknown'?'6 6':'none');
+  b.gl.setAttribute('opacity',s==='avoid'?.2:s==='caution'?.12:0);b.gl.setAttribute('stroke',COL[s]);b.fw.setAttribute('opacity',s==='avoid'?.9:0);
+  b.mk.querySelector('.rip').setAttribute('opacity',s==='avoid'?.45:0);
+  const main=b.mk.querySelector('.pn>circle');main.setAttribute('fill',COL[s]);main.setAttribute('r',s==='clear'?8:10.5);b.mk.querySelector('.ic').innerHTML=ICON[s];
+  const tag=b.mk.querySelector('.tag');const txt=s==='unknown'?'No data':s==='clear'?'':Math.max(1,Math.round(d))+' cm';
+  tag.classList.toggle('c',s!=='avoid');if(txt){tag.querySelector('text').textContent=txt;tag.querySelector('rect').setAttribute('width',txt.length*6.5+20);tag.setAttribute('opacity',1)}else tag.setAttribute('opacity',0)}
+ L.cell.setAttribute('cx',(T+fcMin-44)/30*13000);L.rain.setAttribute('opacity',Math.min(1,rainAt(T+fcMin,6500)/40).toFixed(2));
+ L.pin.innerHTML='';markers.splice(0,markers.length,...markers.filter(k=>k.el.isConnected));
+ for(const r of reports.filter(r=>T-r.t<40)){const e=G.E[r.e];marker(L.pin,(G.vx[e.a]+G.vx[e.b])/2,(G.vy[e.a]+G.vy[e.b])/2,`<g filter="url(#ds)"><path d="M0 0c-6-7-10-11-10-16a10 10 0 0 1 20 0c0 5-4 9-10 16z" fill="#fff" stroke="#087D9B" stroke-width="2"/><circle cy="-16" r="3.4" fill="#087D9B"/></g>`)}
+ applyCam()}
+function drawRoute(){
+ L.route.innerHTML='';L.usual.innerHTML='';L.puck.innerHTML='';markers.splice(0,markers.length,...markers.filter(k=>k.el.isConnected));puckK=null;
+ if(tab!=='route'||!R.cur){applyCam();return}
+ if(!R.nav&&R.usual&&!sameR(R.usual,R.cur))mk('path',{d:pathD(R.usual),class:'fl',stroke:'#073B5C','stroke-width':3.2,'stroke-dasharray':'1 7',opacity:.5},L.usual);
+ const d=pathD(R.cur,R.nav?R.Dv:0);
+ L.rp=[mk('path',{d,class:'fl',stroke:'#ffffff','stroke-width':12},L.route),mk('path',{d,class:'fl',stroke:'#087D9B','stroke-width':6.5},L.route)];
+ const s=R.cur.pts[0],e=R.cur.pts[R.cur.pts.length-1];
+ if(!R.nav)marker(L.puck,s[0],s[1],`<circle r="8.5" fill="#fff" stroke="#073B5C" stroke-width="3.5" filter="url(#ds)"/>`);
+ marker(L.puck,e[0],e[1],`<g filter="url(#ds)"><circle r="16" fill="#073B5C" stroke="#fff" stroke-width="2.5"/><path d="M-4 7V-8M-4-8h9l-2 3.5 2 3.5h-9" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g>`);
+ if(R.nav){const p=ptAt(R.cur,R.Dv);puckK=marker(L.puck,p.x,p.y,`<circle r="24" fill="#22A9C7" opacity=".18"/><circle r="14" fill="#087D9B" stroke="#fff" stroke-width="3" filter="url(#ds)"/><path d="M0-7 5.5 5.5 0 2.8-5.5 5.5z" fill="#fff"/>`,p.brg)}
+ applyCam()}
+
+/* ---------- layout helpers (portrait / landscape) ---------- */
+const scr=$('scr');const isLand=()=>scr.classList.contains('land');
+const sideW=()=>isLand()?84+356+20:0;
+const heroB=()=>{const h=document.querySelector('#vLive .hero');return h.offsetTop+h.offsetHeight+16};
+function insLive(){if(CAR)return carIns();if(isLand())return [20,70,20,sideW()];const sh=$('lsheet').offsetHeight||230;return [scr.classList.contains('exp')?110:heroB(),62,sh+110,24]}
+const routeIns=()=>{if(CAR)return carIns();if(isLand())return [20,110,20,sideW()];const top=R.nav?300:($('rtop').offsetHeight+70);const bot=R.nav?140:$('why').style.display==='block'?($('why').offsetHeight+210):210;return [top,26,bot,26]};
+function fitRoute(ms){if(!R.cur)return;const ps=[...R.cur.pts,...(!R.nav&&R.usual?R.usual.pts:[])];const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);fitBox(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys),routeIns(),ms)}
+const ALLB=()=>{const xs=B.map(b=>b.x),ys=B.map(b=>b.y);return [Math.min(...xs)-500,Math.min(...ys)-500,Math.max(...xs)+500,Math.max(...ys)+500]};
+const fitAll=ms=>{const [a,b,c,d]=ALLB();fitBox(a,b,c,d,insLive(),ms)};
+function layout(){const w=scr.clientWidth,h=scr.clientHeight;const land=w>h*1.15&&h<620;if(land!==isLand()){scr.classList.toggle('land',land);setTimeout(()=>{if(tab==='live'&&sel===null)fitAll(300);else if(tab==='route'&&!R.nav)fitRoute(300);drawRuler()},60)}
+ if(land)scr.style.setProperty('--heroH',($('vLive').querySelector('.hero').offsetHeight+12)+'px')}
+new ResizeObserver(layout).observe(scr);
+
+/* ---------- footage ---------- */
+const MEDIA={
+ a:{v:'media/cam_a.mp4',p:'media/cam_a.jpg',roi:[[0,.86],[.37,.33],[.5,.3],[.86,1],[0,1]],src:'Ramana Maharshi Road, Bengaluru, at night',by:'Gpkp',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Ramana_Maharshi_Road,_Bangalore_(2025)_01.webm'},
+ b:{v:'media/cam_b.mp4',p:'media/cam_b.jpg',roi:[[.12,1],[.4,.42],[.5,.42],[.8,1]],src:'Ramana Maharshi Road, Bengaluru, at night',by:'Gpkp',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Ramana_Maharshi_Road,_Bangalore_(2025)_02.webm'},
+ c:{v:'media/cam_c.mp4',p:'media/cam_c.jpg',roi:[[.12,1],[.52,.62],[.72,.62],[.86,1]],src:'Brigade Road, Bengaluru, at night',by:'Gpkp',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Video_of_Brigade_Road,_Bangalore_at_night_(2024).webm'},
+ wet:{p:'media/wet.jpg',roi:[[.22,1],[.42,.5],[.7,.5],[.92,1]],src:'Wet night street, Bengaluru',by:'ManasaRao',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Bangalore_traffic_during_long_weekends.jpg'},
+ ind:{p:'media/ind.jpg',roi:[[0,.8],[1,.82],[1,1],[0,1]],src:'100 Feet Road, Indiranagar, at night',by:'Indiranagar Seller',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Indiranagar_Shopping_Hundred_Feet_Road,_Indiranagar_Bangalore_by_night.JPG'},
+ ej1:{p:'media/ej1.jpg',roi:[[0,.78],[1,.72],[1,1],[0,1]],src:'Ejipura signal, Bengaluru, at dusk',by:'psubhashish',lic:'CC BY-SA 3.0',url:'https://commons.wikimedia.org/wiki/File:Vehicles_stuck_in_traffic_at_Egipura_signal,_Bangalore.jpg'},
+ dv7:{p:'media/dv7.jpg',roi:[[0,.42],[1,.36],[1,1],[0,1]],src:'Dr. Vishnuvardhan Road, Bengaluru, at night',by:'Gpkp',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Dr._Vishnuvardhan_Road,_Channasandra_at_night_(2024)_07.jpg'},
+ kol:{p:'media/kol.jpg',ir:1,roi:[[0,.62],[.55,.56],[1,.5],[1,1],[0,1]],src:'Waterlogged street, Kolkata, 2021',by:'Sumita Roy Dutta',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Torrential_rain_lash_Kolkata,_many_areas_waterlogged-_Kolkata-West_Bengal-September_2021-IMG_20210915_205028.jpg'},
+ ch6:{p:'media/ch6.jpg',ir:1,roi:[[0,.3],[.5,.2],[1,.26],[1,1],[0,1]],src:'Flooded street, Chennai monsoon',by:'McKay Savage',lic:'CC BY 2.0',url:'https://commons.wikimedia.org/wiki/File:India_-_Chennai_-_Monsoon_-_06_(3059058000).jpg'},
+ ker:{p:'media/ker.jpg',ir:1,roi:[[0,.56],[.5,.5],[1,.52],[1,1],[0,1]],src:'Flooded road, Kochi monsoon',by:'Liji Jinaraj',lic:'CC BY-SA 2.0',url:'https://commons.wikimedia.org/wiki/File:Kerala_police_4x4_driving_through_a_monsoon.jpg'},
+ aad:{p:'media/aad.jpg',ir:1,roi:[[0,.62],[.5,.6],[1,.56],[1,1],[0,1]],src:'Flooded road, Bengaluru, 2021',by:'Shyamal',lic:'CC BY-SA 4.0',url:'https://commons.wikimedia.org/wiki/File:Aadhaar_Bangalore_flood.jpg'}};
+const FOOT={'IN-16':['c','wet','ker'],'CM-17':['c','ind','kol'],'DM-18':['b','wet','ch6'],'SW-02':['b','wet','aad'],'AG-04':['a','wet','ker'],'IB-05':['a','wet','ch6'],'SB-01':['b','wet','aad'],'MD-08':['dv7','wet','kol'],'EJ-03':['a','ej1','ch6'],'BL-06':['a','wet','ker'],'KB-13':['c','wet','kol']};
+B.forEach(b=>{b.cam=!!FOOT[b.id]});
+const footOf=b=>{const f=FOOT[b.id];const s=b.st;return MEDIA[s==='avoid'?f[2]:s==='clear'?f[0]:f[1]]};
+const aiDepth=b=>Math.max(0,b.shown.road+((b.la*1000%3)-1.5)*.7);
+const camSay=b=>{const d=b.shown.road;let s=d<3?'The camera shows the road with no standing water.':d<10?'The camera shows water along the kerb lane, and traffic is slowing.':`The camera shows water across the carriageway, about ${Math.round(aiDepth(b))} centimetres, and traffic is crawling.`;if(b.off)s+=' The bollard is offline, so the camera is the only source right now.';return s};
+const thumb=(b,extra='')=>{const m=footOf(b);return `<span class="th" style="background-image:url(${m.p})">${m.v?'<span class="livb"><i></i>LIVE</span>':''}${extra}</span>`};
+const stChip=s=>`<span class="st ${s}"><i></i>${LABEL[s]}</span>`;
+
+/* ---------- camera viewer ---------- */
+const CamUI=(()=>{let cur=-1,ai=true,tmr=0;
+ function ov(b){const m=footOf(b),s=b.st,d=aiDepth(b);const pts=m.roi.map(([x,y])=>`${(x*160).toFixed(1)},${(y*90).toFixed(1)}`).join(' ');
+  const top=m.roi.reduce((a,p)=>p[1]<a[1]?p:a);const lab=s==='avoid'?`WATER ≈ ${Math.round(d)} CM`:s==='caution'?`SHALLOW WATER ≈ ${Math.max(3,Math.round(d))} CM`:s==='unknown'?'NO BOLLARD DATA · CHECKING':'ROAD CLEAR · NO STANDING WATER';
+  const col=COL[s];const lx=Math.min(Math.max(top[0]*160-4,3),160-lab.length*2.25-6),ly=Math.max(top[1]*90-7,12);
+  return `<svg viewBox="0 0 160 90" preserveAspectRatio="none" id="cvSvg" style="display:${ai?'block':'none'}"><polygon points="${pts}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-dasharray="2 1.4" vector-effect="non-scaling-stroke" style="stroke-width:2px"/><rect x="${lx}" y="${ly}" width="${lab.length*2.25+6}" height="6.5" rx="1.5" fill="${col}"/><text x="${lx+3}" y="${ly+4.7}" font-size="3.6" font-family="Inter,sans-serif" font-weight="700" fill="#fff" textLength="${lab.length*2.25}" lengthAdjust="spacingAndGlyphs">${lab}</text></svg>`}
+ function rd(b){const d=b.shown.road,a=aiDepth(b),lanes=d<3?'No standing water':d<10?'Kerb lane under water':'All lanes under water',spd=Math.round(24*(1-Math.min(.8,d/22)));
+  const agree=b.off?'<span class="chip">Bollard offline · camera only</span>':Math.abs(a-d)<=2.5?'<span class="chip">Matches bollard ✓</span>':'<span class="chip">Differs from bollard</span>';
+  return `<div class="k"><div><small>Camera AI estimate</small><span class="num">${Math.round(a)}<small> cm of water</small></span></div><div style="text-align:right"><small>Bollard ${esc(b.id)} reads</small><span class="num" style="font-size:24px">${d.toFixed(1)}<small> cm</small></span></div></div>
+  <div class="row2">${stChip(b.st)}${agree}<span class="chip">${lanes}</span><span class="chip">Traffic ~${spd} km/h</span></div>`}
+ function osd(b){const n=new Date();return `<div class="osd"><span>CAM ${esc(b.id.replace('-',''))}-1 · ${clock(T)}:${String(n.getSeconds()).padStart(2,'0')}</span><span class="lv2"><i></i>LIVE</span></div>`}
+ function open(bi){const b=B[bi];if(!b||!b.cam)return;cur=bi;$('voice').classList.remove('on');const m=footOf(b);$('camv').classList.add('on');$('cvT').textContent=b.place;
+  $('cvS').textContent=(m.ir?'Night infrared · ':'')+'Traffic camera at the junction';
+  $('cvm').innerHTML=(m.v?`<video src="${m.v}" poster="${m.p}" autoplay muted loop playsinline></video>`:`<img src="${m.p}" alt="">`)+ov(b)+osd(b);
+  $('cvr').innerHTML=rd(b);
+  $('cvc').innerHTML=`Footage: ${esc(m.src)}, by ${esc(m.by)}, <a href="${m.url}" target="_blank" rel="noopener">${esc(m.lic)}</a>`;
+  clearInterval(tmr);tmr=setInterval(()=>{if(cur<0)return;const o=$('cvm').querySelector('.osd');if(o)o.outerHTML=osd(B[cur])},1000)}
+ function refresh(){if(cur<0)return;const b=B[cur];const s=$('cvSvg');if(s)s.outerHTML=ov(b);$('cvr').innerHTML=rd(b)}
+ function close(){$('camv').classList.remove('on');$('cvm').innerHTML='';cur=-1;clearInterval(tmr)}
+ $('cvX').onclick=close;$('cvAI').onclick=()=>{ai=!ai;$('cvAI').setAttribute('aria-pressed',ai);const s=$('cvSvg');if(s)s.style.display=ai?'block':'none'};
+ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-cam]');if(t){ev.preventDefault();open(+t.dataset.cam)}});
+ return {open,close,refresh,say:camSay,get cur(){return cur}}})();
+
+/* ---------- forecasts ---------- */
+const SLOTS=12;// 10-minute slots to +120
+function fSeries(b){if(b._fsT===T&&b._fsP===peak)return b._fs;const c={...b,hist:b.hist.slice()};const o=[{st:b.st,d:b.shown.road}];
+ if(b.st==='unknown'||b.off){for(let k=1;k<=SLOTS;k++)o.push({st:'unknown',d:b.shown.road})}else{for(let k=1;k<=SLOTS*10;k++){const d=stepB(c,T+k,false);if(k%10===0){const h=c.hist,rise=h.length>5?(h[h.length-1]-h[h.length-6])/5:0;o.push({st:statusOf(d,c.D/C*100,rise,false),d})}}}
+ b._fs=o;b._fsT=T;b._fsP=peak;return o}
+const firstSlot=(s,f)=>{for(let k=1;k<s.length;k++)if(f(s[k]))return k;return -1};
+function plainOut(b){const s=fSeries(b),t=k=>clock(T+k*10);
+ if(b.st==='unknown')return 'No reading from the bollard. Treat this road with care.';
+ if(b.st==='avoid'){const k=firstSlot(s,x=>x.st!=='avoid');return k>0?`Waterlogged now. Should drop below 10 cm around ${t(k)}.`:'Waterlogged, and likely to stay that way for the next two hours.'}
+ const kf=firstSlot(s,x=>x.st==='avoid');
+ if(b.st==='caution')return kf>0?`Shallow water now. May flood by about ${t(kf)}.`:'Shallow water now. Ride slowly.';
+ if(kf>0)return `Clear now. May flood by about ${t(kf)}.`;const kc=firstSlot(s,x=>x.st==='caution');return kc>0?`Clear now. Shallow water likely around ${t(kc)}.`:'Clear for the next two hours.'}
+const tlHTML=s=>`<div class="tl" style="grid-template-columns:repeat(${s.length},1fr)">${s.map(x=>`<i style="background:${x.st==='unknown'?'#c9d4da':COL[x.st]}"></i>`).join('')}</div><div class="tlx"><span>Now</span><span>${clock(T+60)}</span><span>${clock(T+120)}</span></div>`;
+function routeSeries(r){const bs=[...new Set(r.edges.map(ei=>G.E[ei].bo).filter(i=>i>=0))].map(i=>B[i]);const rank={clear:0,caution:1,unknown:2,avoid:3};const o=[];
+ for(let k=0;k<=SLOTS;k++){let w={st:'clear',b:null};for(const b of bs){const x=fSeries(b)[k];if(rank[x.st]>rank[w.st])w={st:x.st,b}}o.push(w)}return o}
+
+/* ---------- live tab ---------- */
+let tab='live',sel=null,cmC=null;
+const stSig=()=>B.map(b=>b.st[0]).join('')+peak;
+const commute=()=>{const k=stSig();if(!cmC||cmC.k!==k){cmC={k,c:dijkstra(P.home.v,P.work.v,'dry'),u:dijkstra(P.home.v,P.work.v,'usual')}}return cmC};
+const names=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const short=p=>p.replace(/ junction| signal|, Ecospace| underpass/g,'');
+let liveKey='';
+function liveUI(){
+ const at=T+fcMin,rn=rainAt(at,6500);const wl=B.filter(b=>sAt(b)==='avoid').sort((a,b)=>dAt(b)-dAt(a)),sh=B.filter(b=>sAt(b)==='caution'),uk=B.filter(b=>sAt(b)==='unknown'),cl=B.filter(b=>sAt(b)==='clear');
+ const {c,u}=commute();const ub=u?rBad(u,0,['avoid','unknown']):[];
+ let h;
+ if(fcMin){h=wl.length?`By ${clock(at)}, ${wl.length>1?wl.length+' roads':short(wl[0].place)} may be under water${wl.length>1?', worst at '+short(wl[0].place):''}.`:sh.length?`By ${clock(at)}, only shallow water is expected.`:`By ${clock(at)}, the roads should be clear again.`}
+ else h=wl.length?`${names(wl.slice(0,2).map(b=>short(b.place)))} ${wl.length>1?'are':'is'} under water right now.`:sh.length?`Shallow water on ${sh.length} road${sh.length>1?'s':''}. Ride slowly.`:rn>2?'Raining, but the drains are keeping up.':'All monitored roads are clear.';
+ $('hl').textContent=h;
+ $('legend').innerHTML=[['avoid',wl.length],['caution',sh.length],['clear',cl.length],['unknown',uk.length]].filter(x=>x[1]||x[0]!=='unknown').map(([s,n])=>`<button class="st ${s}" data-help="1" role="listitem"><i></i>${LABEL[s]} · ${n}</button>`).join('');
+ $('lsNum').textContent=wl.length;$('lsUnit').textContent=(wl.length===1?'road':'roads')+' under water '+(fcMin?'at '+clock(at):'now');
+ const fill=Math.round(B.reduce((a,b)=>a+(fcMin?(b.fc?.dp??0):b.shown.D/C*100),0)/B.length);
+ $('lsMeta').textContent=fcMin?`Forecast · ${sh.length} with shallow water · rain ${Math.round(rn)} mm/h`:`${sh.length} with shallow water · drains ${fill}% full · rain ${Math.round(rn)} mm/h`;
+ $('fcHelp').textContent=fcMin?`Showing the forecast for ${clock(at)}. Slide back to Now for live readings.`:'Slide right to see how the roads will look over the next two hours.';
+ const lv=fcMin<=30?3:fcMin<=60?2:1;$('conf').innerHTML=fcMin?`<i>${[1,2,3].map(k=>`<span class="${k<=lv?'on':''}"></span>`).join('')}</i>${['','Rough guide: check again before you leave','Good guide','Very reliable'][lv]}`:'<span>Live now. Slide right to see the next two hours.</span>';
+ const t=[0,30,60,90,120];$('ticks').innerHTML=t.map(m=>m===fcMin?`<b>${m?clock(T+m):'Now'}</b>`:`<span>${m?clock(T+m):'Now'}</span>`).join('');
+ $('mineS').textContent=!u?'':ub.length?(sameR(u,c)?`Water at ${short(ub[0].b.place)}, no dry way. Go slowly.`:`Water at ${short(ub[0].b.place)}. ${Math.round(rTime(c))} min on a drier way.`):`Clear now · about ${Math.round(rTime(u))} min`;
+ const hs=B.filter(b=>b.st!=='clear').sort((a,b)=>({avoid:3,unknown:2,caution:1}[b.st]-{avoid:3,unknown:2,caution:1}[a.st])||b.shown.road-a.shown.road);
+ $('hotN').textContent=hs.length+' of '+B.length;
+ const hk=hs.map(b=>b.id+b.st+Math.round(b.shown.road)).join();if(hk!==liveKey){liveKey=hk;$('hot').innerHTML=hs.map(b=>gcard(b)).join('')||'<p style="margin:0 18px;color:var(--mute);font-size:13px">No hotspots. Every monitored road is clear.</p>'}
+ drawRuler();layout()}
+const DROP='';
+function gcard(b){const v=b.st==='unknown'?'—':b.shown.road<1?'0':b.shown.road.toFixed(b.shown.road<10?1:0);
+ return `<button class="gc ${b.st}" data-b="${B.indexOf(b)}"><span class="t">${esc(b.place)}</span><span><span class="v num">${v}<small>cm</small></span><span class="l">${LABEL[b.st]}</span></span></button>`}
+$('hot').addEventListener('click',ev=>{const t=ev.target.closest('[data-b]');if(t)selectB(+t.dataset.b)});
+$('legend').addEventListener('click',()=>openSheet('help'));
+{let gy=null,gm=0;const g=$('grab');g.addEventListener('pointerdown',e=>{gy=e.clientY;gm=0;g.setPointerCapture(e.pointerId)});g.addEventListener('pointermove',e=>{if(gy!==null)gm=e.clientY-gy});
+ g.addEventListener('pointerup',()=>{const d=gm;gy=null;if(d>30){if(sel!==null){sel=null;bUI()}$('lsheet').classList.remove('open');scr.classList.add('exp')}else if(d<-30){if(scr.classList.contains('exp'))exitExplore();else $('lsheet').classList.add('open')}else{if(scr.classList.contains('exp'))exitExplore();else $('lsheet').classList.toggle('open')}setTimeout(()=>fitAll(400),40)});
+ g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('lsheet').classList.toggle('open');setTimeout(()=>fitAll(400),40)}})}
+$('mine').onclick=()=>{R.from='home';R.to='work';setTab('route')};
+$('bFit').onclick=()=>{exitExplore();sel=null;bUI();fitAll(500)};
+$('expl').onclick=()=>{exitExplore();sel=null;bUI();fitAll(500)};
+function exitExplore(){scr.classList.remove('exp')}
+onMapDrag=()=>{if(tab==='live'&&!scr.classList.contains('exp')){scr.classList.add('exp');$('lsheet').classList.remove('open')}};
+onMapTap=bi=>{if(tab==='live'){if(bi!=null)selectB(bi);else if(sel!==null){sel=null;bUI()}}else if(tab==='route'&&bi!=null){toast(B[bi].place+': '+LABEL[B[bi].st].toLowerCase()+(B[bi].st!=='clear'&&B[bi].st!=='unknown'?', '+Math.round(B[bi].shown.road)+' cm':''))}};
+// sheets
+function openSheet(id){document.querySelectorAll('.sh2').forEach(s=>s.classList.toggle('on',s.id===id))}
+document.querySelectorAll('.sh2').forEach(s=>s.addEventListener('click',ev=>{if(ev.target===s)s.classList.remove('on')}));
+$('howB').onclick=()=>openSheet('help');$('helpX').onclick=()=>$('help').classList.remove('on');
+$('bRep').onclick=()=>{openSheet('rep');$('rDone').innerHTML=''};$('repX').onclick=()=>$('rep').classList.remove('on');
+// scrubber
+function drawRuler(){const c=$('scC'),r=c.getBoundingClientRect();if(!r.width)return;const dpr=devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+ const W=r.width,H=r.height,n=49,pos=fcMin/120;
+ for(let i=0;i<n;i++){const f=i/(n-1),t=T+f*120,rn=rainAt(t,6500);const h=6+Math.min(1,rn/60)*24;const px=6+f*(W-12);x.fillStyle=f<=pos+1e-6?'#073B5C':'#b9ccd6';x.fillRect(px-1,H/2-h/2,2,h)}
+ const px=6+pos*(W-12);x.fillStyle='#fff';x.strokeStyle='#073B5C';x.lineWidth=2.5;x.beginPath();x.arc(px,H/2,11,0,7);x.fill();x.stroke();x.fillStyle='#073B5C';x.beginPath();x.arc(px,H/2,4,0,7);x.fill()}
+let scPlay=0;
+function setFc(m){fcMin=m;$('scIn').value=m;refreshFc();paint();liveUI();if(sel!==null)bUI()}
+$('scIn').oninput=e=>{stopPlay();setFc(+e.target.value)};
+function stopPlay(){clearInterval(scPlay);scPlay=0;$('scIc').innerHTML='<path d="M7 4v16l13-8z"/>';$('scPlay').setAttribute('aria-label','Play the next two hours')}
+$('scPlay').onclick=()=>{if(scPlay){stopPlay();return}$('scIc').innerHTML='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';$('scPlay').setAttribute('aria-label','Pause');let m=fcMin>=120?0:fcMin;
+ scPlay=setInterval(()=>{m+=5;if(m>120){stopPlay();setTimeout(()=>setFc(0),900);return}setFc(m)},380)};
+addEventListener('resize',()=>drawRuler());
+function refreshFc(){if(fcMin)B.forEach(b=>b.fc=forecast(b,fcMin))}
+// bollard sheet
+function selectB(i){if(tab!=='live')setTab('live');sel=i;const b=B[i];bUI();
+ requestAnimationFrame(()=>{if(isLand()){tweenCam({x:b.x-(sideW()/2-35)*2.2,y:b.y,m:2.2},500)}else{const sh=$('lsheet').offsetHeight||300;tweenCam({x:b.x,y:b.y+(sh/2-40)*2.2,m:2.2},500)}})}
+function bUI(){const sh=$('lsheet');if(sel===null){sh.classList.remove('bol');return}const b=B[sel];sh.classList.add('bol');
+ const s=sAt(b),d=dAt(b);const stale=T-b.last>4;
+ $('bsheet').innerHTML=`<div class="bh"><div class="t"><b>${esc(b.place)}</b><small>Bollard ${esc(b.id)} · ${b.edges.length?esc(G.E[b.edges[0]].n||'Service road'):''}</small></div><button class="x" id="bx" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="bv"><span><span class="big num">${s==='unknown'?'—':d.toFixed(1)}<small>cm</small></span><small style="display:block;color:var(--mute);font-size:12.5px;margin-top:4px">water on the road${fcMin?' at '+clock(T+fcMin)+' (forecast)':''}</small></span>${stChip(s)}</div>
+ <p class="why2">${esc(plainOut(b))}</p>${tlHTML(fSeries(b))}
+ <div class="mt2"><div><small>Drain fill</small><b>${Math.round(b.shown.D/C*100)}%</b><div class="bar6"><i style="width:${b.shown.D/C*100}%"></i></div></div><div><small>Trend</small><b>${trend(b)}</b></div><div><small>${stale?'Last reading':'Battery'}</small><b>${stale?clock(b.last):b.batt+'%'}</b></div></div>
+ ${b.cam?`<button class="camstrip" data-cam="${sel}">${thumb(b)}<span><b>Traffic camera</b><small>${esc(camSay(b))}</small></span></button>`:''}`;
+ $('bx').onclick=()=>{sel=null;bUI();if(!scr.classList.contains('exp'))fitAll(500)}}
+
+/* ---------- route tab + drive mode ---------- */
+function camList(c){if(!c)return[];const on=new Set(c.edges.map(ei=>G.E[ei].bo).filter(i=>i>=0)),d=P[R.to];const o=[];B.forEach((b,i)=>{if(!b.cam||b.st==='clear')return;if(on.has(i)||Math.hypot(b.x-d.x,b.y-d.y)<1300||(R.usual&&R.usual.edges.some(ei=>G.E[ei].bo===i)))o.push(i)});return o.sort((x,y)=>B[y].shown.road-B[x].shown.road).slice(0,5)}
+function routeUI(){plan();const c=R.cur;if(!c)return;
+ scr.classList.toggle('drv',R.nav);$('odc').style.display=R.nav?'none':'';$('rtop').style.top=R.nav&&!isLand()?'212px':'';scr.style.setProperty('--tt',R.nav&&tab==='route'&&!isLand()?'300px':'56px');$('turn').style.display=R.nav?'flex':'none';$('lane').style.display=R.nav?'flex':'none';
+ $('from').value=R.from;$('to').value=R.to;
+ const from=R.nav?R.D:0;const eta=rTime(c,from),left=c.len-from;
+ const avoided=R.usual?rBad(R.usual,0,['avoid','unknown']).filter(q=>!c.edges.some(ei=>G.E[ei].bo===B.indexOf(q.b))):[];
+ const onR=rBad(c,from,['avoid','unknown']);
+ $('stats').innerHTML=`<div><b class="num">${Math.max(1,Math.round(eta))}<span>min</span></b><small>${R.nav?'To go':'Duration'}</small></div><div><b class="num">${(left/1000).toFixed(1)}<span>km</span></b><small>Distance</small></div><div><b class="num">${R.nav?rBad(c,from).length:avoided.length}</b><small>${R.nav?'Wet spots ahead':'Floods avoided'}</small></div><div><b class="num">${clock(T+eta)}</b><small>Arrive</small></div>`;
+ const why=$('why');let h='';
+ if(!R.nav&&onR.length)h=`<div class="h">${stChip('avoid')}<b>No fully dry route</b></div>Passes ${onR.map(q=>esc(q.b.place)+' ('+LABEL[q.b.st].toLowerCase()+')').join(', ')}. Slow down and follow the bollard lights.`;
+ else if(!R.nav&&avoided.length)h=`<div class="h">${stChip('clear')}<b>Avoiding ${avoided.map(q=>esc(short(q.b.place))).join(' and ')}</b></div>Your usual way (dotted line) takes ${Math.round(rTime(R.usual))} min through ${Math.round(avoided[0].b.shown.road)} cm of water.`;
+ else if(!R.nav)h=`<div class="h">${stChip('clear')}<b>Your usual way is clear</b></div>No flooded junctions on this route right now.`;
+ if(h){const L2=camList(c);if(L2.length)h+=`<div class="camcap"><span class="livb" style="position:static"><i></i>LIVE</span>Cameras on your way</div><div class="camrow">${L2.map(i=>`<button data-cam="${i}">${thumb(B[i]).replace('<span class="livb"><i></i>LIVE</span>','')}<small>${esc(B[i].place)}</small></button>`).join('')}</div>`;
+  if(why.dataset.h!==h){why.innerHTML=h;why.dataset.h=h}why.style.display='block'}else why.style.display='none';
+ if(R.nav){const nm=c.man.find(m=>m.at>R.D),cm=[...c.man].reverse().find(m=>m.at<=R.D);
+  $('turnA').textContent=R.arr?'You have arrived':nm?instr(nm):'Continue to destination';$('turnB').textContent=R.arr?P[R.to].name:(nm?'in '+fmtD(nm.at-R.D):fmtD(left))+(cm?' · on '+rname(cm.n):'');
+  const t=nm?.turn||'';$('turnIc').innerHTML=`<svg viewBox="0 0 24 24">${t.includes('right')?'<path d="M7 20v-7a4 4 0 0 1 4-4h7"/><path d="m14 5 4 4-4 4"/>':t.includes('left')?'<path d="M17 20v-7a4 4 0 0 0-4-4H6"/><path d="m10 5-4 4 4 4"/>':t.includes('U-turn')?'<path d="M8 20V9a4 4 0 0 1 8 0v4"/><path d="m12 10 4 4 4-4"/>':'<path d="M12 20V5"/><path d="m7 10 5-5 5 5"/>'}</svg>`;
+  $('laneA').textContent=(R.D/1000).toFixed(1)+' km';$('laneB').textContent=(c.len/1000).toFixed(1)+' km';$('laneP').style.width=(R.D/c.len*100)+'%';$('dEnd').lastChild.textContent=R.arr?'Done':'End'}
+ const g=$('go');g.textContent='GO';drawRoute()}
+const opts=PL.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');$('from').innerHTML=opts;$('to').innerHTML=opts;
+$('from').onchange=e=>{R.from=e.target.value;routeUI();fitRoute(500)};$('to').onchange=e=>{R.to=e.target.value;routeUI();fitRoute(500)};
+$('swap').onclick=()=>{[R.from,R.to]=[R.to,R.from];routeUI();fitRoute(500)};
+$('rFit').onclick=()=>{follow=false;fitRoute(500)};$('rMic').onclick=()=>{openVoice();listen()};
+function startNav(){R.nav=true;R.D=0;R.Dv=0;R.arr=false;R.warned={};R.lastMan=0;follow=true;if(!playing)toggle();routeUI();loop();const m=R.cur.man[0];
+ const av=R.usual?rBad(R.usual,0,['avoid']).filter(q=>!R.cur.edges.some(ei=>G.E[ei].bo===B.indexOf(q.b))):[];const on=rBad(R.cur,0,['avoid']);
+ say(`Starting your ride to ${P[R.to].name}. ${Math.round(rTime(R.cur))} minutes. ${instr(m)}.${av.length&&!sameR(R.usual,R.cur)?' I am keeping you off '+av.map(q=>q.b.place).join(' and ')+', which '+(av.length>1?'are':'is')+' waterlogged.':''}${on.length?' Heads up: '+on.map(q=>q.b.place).join(' and ')+' is waterlogged and on your way. I will tell you when it is close.':''}`,true)}
+function endNav(){R.nav=false;R.arr=false;follow=false;scr.classList.remove('drv');loop();routeUI();fitRoute(500)}
+$('go').onclick=()=>startNav();
+$('dEnd').onclick=()=>endNav();$('dOk').onclick=()=>{openVoice();ask('Is there water ahead on my route?')};$('dTalk').onclick=()=>{openVoice();listen()};
+
+/* ---------- cameras tab ---------- */
+let cf='all';
+function camsUI(){const list=B.map((b,i)=>({b,i})).filter(o=>o.b.cam).sort((x,y)=>({avoid:3,unknown:2,caution:1,clear:0}[y.b.st]-{avoid:3,unknown:2,caution:1,clear:0}[x.b.st])||y.b.shown.road-x.b.shown.road);
+ const f=list.filter(o=>cf==='all'||o.b.st===cf);$('camN').textContent=list.length+' cameras';
+ const top=f[0];
+ if(top){const m=footOf(top.b);const key=top.i+m.p;if($('cfeat').dataset.k!==key){$('cfeat').dataset.k=key;$('cfeat').innerHTML=`<button class="feat" data-cam="${top.i}">${m.v?`<video src="${m.v}" poster="${m.p}" autoplay muted loop playsinline></video>`:`<img src="${m.p}" alt="">`}<span class="livb" style="left:12px;top:12px"><i></i>LIVE</span><span class="cap"><div><b></b><small></small></div><span class="num"></span></span></button>`}
+  const c=$('cfeat').querySelector('.cap');c.querySelector('b').textContent=top.b.place;c.querySelector('small').textContent=LABEL[top.b.st]+' · AI check '+(Math.abs(aiDepth(top.b)-top.b.shown.road)<=2.5?'matches the bollard':'differs');c.querySelector('.num').textContent=top.b.st==='unknown'?'—':Math.round(top.b.shown.road)+' cm'}
+ else{$('cfeat').innerHTML='<p class="lead">No cameras in this group right now.</p>';$('cfeat').dataset.k=''}
+ $('cgrid').innerHTML=f.slice(1).map(o=>`<button class="tile" data-cam="${o.i}">${thumb(o.b,stChip(o.b.st))}<span class="d"><b>${esc(o.b.place)}</b><small>${o.b.st==='unknown'?'No bollard data':o.b.shown.road.toFixed(1)+' cm · drain '+Math.round(o.b.shown.D/C*100)+'%'}</small></span></button>`).join('')}
+$('cf').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;cf=b.dataset.f;[...$('cf').children].forEach(x=>x.setAttribute('aria-pressed',x===b));camsUI()});
+
+/* ---------- outlook tab ---------- */
+function outUI(){const rank={avoid:3,unknown:2,caution:1,clear:0};
+ const wl=B.filter(b=>b.st==='avoid').length;$('outT').textContent=clock(T)+' · '+wl+' waterlogged';
+ const {c,u}=commute();let th='';
+ if(u){const rs=routeSeries(u),t=k=>clock(T+k*10);const now=rs[0];let msg;
+  if(now.st==='avoid'||now.st==='unknown'){const k=firstSlot(rs,x=>x.st!=='avoid'&&x.st!=='unknown');msg=`Your usual way is ${now.st==='avoid'?'flooded':'uncertain'} at ${short(now.b.place)}. `+(k>0?`It should be passable from about ${t(k)}. Or take the drier way now, about ${Math.round(rTime(c))} min.`:`It is not expected to clear in two hours. Take the drier way, about ${Math.round(rTime(c))} min.`)}
+  else{const k=firstSlot(rs,x=>x.st==='avoid');msg=k>0?`Your usual way is ${now.st==='caution'?'wet but passable':'clear'} now, but ${short(rs[k].b.place)} may flood by about ${t(k)}. Best to leave before then.`:now.st==='caution'?'Your usual way has shallow water. Ride slowly.':'Your usual way is clear now and should stay clear for two hours.'}
+  th=`<div class="r1"><b>Home → Work</b>${stChip(now.st)}</div><p>${esc(msg)}</p>${tlHTML(rs)}<button class="go2" id="tripGo">Plan this ride</button>`}
+ $('trip').innerHTML=th;const tg=$('tripGo');if(tg)tg.onclick=()=>{R.from='home';R.to='work';setTab('route')};
+ const ord=B.map((b,i)=>({b,i,s:fSeries(b)})).sort((x,y)=>(rank[y.b.st]-rank[x.b.st])||(Math.max(...y.s.map(q=>rank[q.st]))-Math.max(...x.s.map(q=>rank[q.st])))||y.b.shown.road-x.b.shown.road);
+ $('olN').textContent=B.length+' bollards';
+ $('rows').innerHTML=ord.map(o=>`<button class="row" data-b="${o.i}"><span class="a"><b>${esc(o.b.place)}</b><span class="num">${o.b.st==='unknown'?'—':o.b.shown.road.toFixed(o.b.shown.road<10?1:0)+' cm'}</span></span>${tlHTML(o.s)}<p>${esc(plainOut(o.b))}</p></button>`).join('');
+ const bars=[];for(let t=0;t<=180;t+=6){const r=t<=T?(rainLog[t]||0):rainAt(t,6500);bars.push(`<i style="height:${Math.max(2,r/Math.max(peak,1)*100)}%" class="${t>T?'f':''}${Math.abs(t-T)<3?' now':''}"></i>`)}$('plot').innerHTML=bars.join('');
+ const r=rainNow(),n=rainAt(T+20,6500);$('rainS').textContent=r<1?'Not raining over the city right now.':`${Math.round(r)} mm/h now, ${n<r-1?'easing':n>r+1?'getting heavier':'steady'}. ${(rainLog.reduce((x,v)=>x+(v||0),0)/60).toFixed(0)} mm since 19:00. Faded bars are the forecast.`}
+$('rows').addEventListener('click',ev=>{const t=ev.target.closest('[data-b]');if(t)selectB(+t.dataset.b)});
+
+/* ---------- tabs ---------- */
+function setTab(t){if(t===tab&&t!=='route'){if(t==='live'){exitExplore();sel=null;bUI();fitAll(500)}return}
+ if(R.nav&&t!=='route')endNav();tab=t;document.querySelectorAll('.nav [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+ ['live','route','cams','out'].forEach(v=>$('v'+v.charAt(0).toUpperCase()+v.slice(1)).classList.toggle('on',v===t));CamUI.close();
+ if(t!=='live'){exitExplore();if(fcMin){stopPlay();fcMin=0;$('scIn').value=0;paint()}}
+ if(t==='route'){routeUI();if(R.nav)follow=true;else requestAnimationFrame(()=>fitRoute(500))}else{drawRoute();if(t==='live'){sel=null;bUI();liveUI();fitAll(500)}}
+ if(t==='cams')camsUI();if(t==='out')outUI()}
+document.querySelector('.nav').addEventListener('click',ev=>{const b=ev.target.closest('[role=tab]');if(b)setTab(b.dataset.t)});
+$('credl').innerHTML=Object.values(MEDIA).map(m=>`<li>${esc(m.src)}: ${esc(m.by)}, <a href="${m.url}" target="_blank" rel="noopener">${esc(m.lic)}</a></li>`).join('');
+// first-run welcome
+try{if(MODE!=='present'&&!localStorage.getItem('aq_wel1'))$('wel').classList.add('on')}catch(e){$('wel').classList.add('on')}
+$('welOk').onclick=()=>{$('wel').classList.remove('on');try{localStorage.setItem('aq_wel1','1')}catch(e){}};
+// stability: pause footage when hidden; recover canvas after the tab returns
+document.addEventListener('visibilitychange',()=>{document.querySelectorAll('video').forEach(v=>{if(document.hidden)v.pause();else if(v.isConnected&&v.offsetParent)v.play().catch(()=>{})});if(!document.hidden){PS=null;applyCamNow()}});
+window.addEventListener('error',e=>console.error('aquora',e.message));
+
+function camFollow(){if(!R.nav||!follow)return;const p=ptAt(R.cur,R.Dv);const H=scrH(),m=2.4,a=p.brg*Math.PI/180;const tx=p.x-sideOff()*m+Math.sin(a)*H*0.14*m,ty=p.y-Math.cos(a)*H*0.14*m+(isLand()||CAR?0:H*0.06*m);cam.m+=(m-cam.m)*0.08;cam.x+=(tx-cam.x)*0.08;cam.y+=(ty-cam.y)*0.08;applyCam()}
+let rafPrev=0;function anim(n){if(R.nav&&!R.arr&&R.Dv<R.D){R.Dv=Math.min(R.D,R.Dv+(R.D-R.Dv)*Math.min(1,(n-rafPrev)/400));if(puckK){const p=ptAt(R.cur,R.Dv);puckK.x=p.x;puckK.y=p.y;puckK.r=p.brg}if(L.rp&&L.rp[0].isConnected){const d=pathD(R.cur,R.Dv);L.rp[0].setAttribute('d',d);L.rp[1].setAttribute('d',d)}camFollow();if(!follow)applyCam()}rafPrev=n;requestAnimationFrame(anim)}
+function navTick(){if(!R.nav||R.arr)return;const p=ptAt(R.cur,R.D);const e=G.E[R.cur.edges[Math.min(p.i,R.cur.edges.length-1)]];const s=stOf(e);const slow=s==='avoid'?.3:s==='caution'||s==='unknown'?.6:1;
+ R.D=Math.min(R.cur.len,R.D+SPEED[e.c]/3.6*60*slow);drawRoute();
+ if(R.D>=R.cur.len-1){R.arr=true;say('You have arrived at '+P[R.to].name+'.','T');toast('Arrived at '+P[R.to].name);return}
+ // reroute if trouble ahead
+ const ahead=rBad(R.cur,R.D,['avoid','unknown']);if(ahead.length){const i=ptAt(R.cur,R.D).i+1;if(i<R.cur.verts.length-1){const np=dijkstra(R.cur.verts[i],P[R.to].v,'dry');if(np&&!rBad(np,0,['avoid']).length){const w=ahead[0].b;const verts=R.cur.verts.slice(0,i).concat(np.verts),edges=R.cur.edges.slice(0,i).concat(np.edges);R.cur=mkRoute(verts,edges);drawRoute();
+  const nm=R.cur.man.find(m=>m.at>R.D);say(`Rerouting. ${w.place} is now ${LABEL[w.st].toLowerCase()}${w.st==='avoid'?', '+Math.round(w.shown.road)+' centimetres':''}. ${nm?'In '+sayD(nm.at-R.D)+', '+lc(instr(nm))+'.':''}`,'T');log(clock(T),'APP','Rerouted a rider around '+w.id,'hl')}}}
+ // shallow water warnings
+ for(const q of rBad(R.cur,R.D,['caution'])){if(q.at-R.D<900&&!R.warned[q.b.id]){R.warned[q.b.id]=1;say(q.b.shown.road<1?`The drain at ${q.b.place} ahead is nearly full and water may reach the road. Ride carefully.`:`Shallow water ahead at ${q.b.place}, about ${Math.round(q.b.shown.road)} centimetres. Ride slowly through it.`,true)}}
+ for(const q of rBad(R.cur,R.D,['avoid'])){if(q.at-R.D<1200&&!R.warned[q.b.id+'a']){R.warned[q.b.id+'a']=1;say(`${q.b.place} ahead is waterlogged, about ${Math.round(q.b.shown.road)} centimetres, and I cannot route around it. ${q.b.cam?CamUI.say(q.b)+' ':''}Slow down and keep to the highest part of the road.`,true)}}
+ const nm=R.cur.man.findIndex(m=>m.at>R.D);if(nm>=0&&nm!==R.lastMan&&R.cur.man[nm].at-R.D<500){R.lastMan=nm;say('In '+sayD(R.cur.man[nm].at-R.D)+', '+lc(instr(R.cur.man[nm]))+'.',true)}}
+
+let lvl='Knee deep';
+$('rLv').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;lvl=b.dataset.l;[...$('rLv').children].forEach(x=>x.setAttribute('aria-pressed',x===b))});
+function addReport(ei,level,note){const r={e:ei,level,t:T,note};reports.push(r);G.E[ei].rep=r;log(clock(T),'USER','Report: '+rname(G.E[ei].n)+', '+level.toLowerCase(),'hl');paint()}
+$('rform').addEventListener('submit',ev=>{ev.preventDefault();const ei=RR[+$('rRoad').value].e;addReport(ei,lvl,$('rNote').value);toast('Report sent. Thank you.');
+ $('rDone').innerHTML=`<div class="okm"><b>Report received at ${clock(T)}</b><p style="margin:4px 0 0">${esc(RR[+$('rRoad').value].n)} · ${esc(lvl)}. Pending verification; shown on the map as unverified for 40 min.</p></div>`;$('rNote').value=''});
+let RR=[];
+const findB=q=>B.find(b=>b.kw.some(k=>q.includes(k)));
+const findP=q=>PL.find(p=>p[4].some(k=>q.includes(k)));
+function descB(b){const ci=b.st==='avoid'?clearsIn(b):null;const f=forecast(b,30);
+ if(b.st==='unknown')return `${b.place}: status unknown. ${b.why} Treat it with caution.`;
+ return `${b.place} is ${LABEL[b.st].toLowerCase()}. ${b.shown.road>=1?Math.round(b.shown.road)+' centimetres of water on the road, ':'The road is dry, '}drain ${Math.round(b.shown.D/C*100)} percent full, ${trend(b)}.${b.st==='avoid'?(ci?` It should drop below 10 centimetres in about ${ci} minutes.`:' It is not expected to clear in the next two hours.'):f.st==='avoid'?' It is likely to flood within 30 minutes.':''}${b.cam&&b.shown.road>=3&&b.st!=='unknown'?' '+CamUI.say(b):''}`}
+function usualAns(){let u,c,lab;if(R.nav){u=R.usual;c=R.cur;lab='Your usual route to '+P[R.to].name.split(',')[0]}else{({u,c}=commute());lab='Your regular ride from home to work'}
+ if(!u)return'I could not find your usual route.';const bad=rBad(u,0,['avoid','unknown']),sh=rBad(u,0,['caution']);const ut=Math.round(rTime(u)),ct=Math.round(rTime(c,R.nav?R.D:0));
+ const via=(u.man.map(m=>m.n).filter(Boolean).sort((a,b)=>0)[0])||'';const main=[...new Set(u.man.map(m=>m.n).filter(Boolean))].slice(-2).join(' and ');
+ if(!bad.length&&!sh.length)return `${lab} via ${main} is clear right now, about ${ut} minutes.`;
+ let s=`${lab} via ${main} is ${bad.length?'bad':'wet'} right now. `+[...bad,...sh].map(q=>`${q.b.place} ${q.b.st==='avoid'?'is waterlogged at '+Math.round(q.b.shown.road)+' centimetres and '+trend(q.b):q.b.st==='unknown'?'has no reliable reading':q.b.shown.road<1?'has a nearly full drain':'has shallow water'}`).join(', ')+`. It would take about ${ut} minutes.`;
+ if(bad.length&&!sameR(u,c))s+=` ${R.nav?'The route you are on':'The dry route'} takes ${ct} minutes and avoids ${bad.length>1?'them':'it'}.`;return s}
+function ruleAns(q0){const q=q0.toLowerCase();let a=null;
+ const b=findB(q),p=findP(q);
+ if(/usual|regular|normal|daily|always take|commute|my route/.test(q)&&!/why/.test(q))a=usualAns();
+ else if(/report|log water|flooded here|water here/.test(q)){let ei;if(R.nav){ei=R.cur.edges[Math.min(ptAt(R.cur,R.D).i,R.cur.edges.length-1)]}else{ei=G.E.findIndex(e=>e.bo===B.indexOf(b||B[0]))}addReport(ei,'Knee deep','Voice report');a=`Logged water on ${rname(G.E[ei].n)} at ${clock(T)}. It shows as unverified until a bollard or another rider confirms it. Thank you.`}
+ else if(/(take me|navigate|go to|drive to|ride to|head to|route to)/.test(q)&&p){R.to=p[0];if(R.to===R.from)R.from=R.to==='home'?'work':'home';if(R.nav)R.nav=false;setTab('route');plan();routeUI();startNav();return {act:1}}
+ else if(/camera|cctv|footage|live view|see the road|show me the road/.test(q)){let bi=b?B.indexOf(b):-1;if(bi<0){const L=R.cur&&tab==='route'?camList(R.cur):[];bi=L.length?L[0]:B.findIndex(x=>x.cam&&x.st!=='clear')}
+  if(bi<0||!B[bi].cam)a=b&&!b.cam?`${b.place} has no traffic camera nearby. Its bollard reads ${Math.round(b.shown.road)} centimetres.`:'No flooded junction with a traffic camera right now.';
+  else{CamUI.open(bi);a=`Opening the traffic camera at ${B[bi].place}. ${CamUI.say(B[bi])}`}}
+ else if(/why|this way|confus|which way|wrong|sure/.test(q)){if(R.nav||tab==='route'){const c=R.cur,nm=c.man.find(m=>m.at>R.D);const av=R.usual?rBad(R.usual,0,['avoid','unknown']).filter(q2=>!c.edges.some(ei=>G.E[ei].bo===B.indexOf(q2.b))):[];a=(av.length?`I am routing you this way because ${av.map(q2=>q2.b.place+' is '+LABEL[q2.b.st].toLowerCase()+(q2.b.st==='avoid'?' at '+Math.round(q2.b.shown.road)+' centimetres':'')).join(' and ')} on your usual way. `:(rBad(c,R.D,['caution']).length?'This is your usual way. It has no flooded junctions, only shallow water at '+rBad(c,R.D,['caution']).map(q2=>q2.b.place).join(' and ')+'. ':'This is your usual way, and it is clear. '))+(nm?`Next, in ${sayD(nm.at-R.D)}, ${lc(instr(nm))}.`:'')}else a='Start a route first and I will explain every turn.'}
+ else if(/next|turn|where do i|direction/.test(q)){if(R.nav){const nm=R.cur.man.find(m=>m.at>R.D);a=nm?`In ${sayD(nm.at-R.D)}, ${lc(instr(nm))}.`+(R.cur.man[R.cur.man.indexOf(nm)+1]?` After that, ${lc(instr(R.cur.man[R.cur.man.indexOf(nm)+1]))}.`:''):'Stay on this road to your destination.'}else a='You are not on a ride yet. Say “take me to work” to start one.'}
+ else if(/reach|eta|arrive|how long|how far|time left/.test(q)&&!b){if(R.nav){const t=rTime(R.cur,R.D);a=`About ${Math.round(t)} minutes, ${sayD(R.cur.len-R.D)} to go. You should arrive around ${clock(T+t)}.`}else{const {c}=commute();a=`Home to work takes about ${Math.round(rTime(c))} minutes on the driest route right now.`}}
+ else if(b&&/clear|when|how long|recede|go down|drain/.test(q)){const ci=clearsIn(b);a=b.st==='avoid'?(ci?`${b.place} is at ${Math.round(b.shown.road)} centimetres. At this rain it should drop below 10 centimetres in about ${ci} minutes, around ${clock(T+ci)}. That is an estimate.`:`${b.place} is at ${Math.round(b.shown.road)} centimetres and is not expected to clear in the next two hours.`):descB(b)}
+ else if(b)a=descB(b);
+ else if(/rain|weather|storm/.test(q)){const r=rainNow(),n=rainAt(T+15,6500);a=r<1?'It is not raining over the city right now.':`It is raining about ${Math.round(r)} millimetres an hour and ${n<r?'easing':'getting heavier'}. ${(rainLog.reduce((x,v)=>x+(v||0),0)/60).toFixed(0)} millimetres have fallen since 7 pm.`}
+ else if(/near|around|nearby|close/.test(q)){const here=R.nav?ptAt(R.cur,R.D):{x:P.home.x,y:P.home.y};const n=B.map(b2=>({b:b2,d:Math.hypot(b2.x-here.x,b2.y-here.y)})).filter(o=>o.d<2600&&o.b.st!=='clear').sort((x,y)=>x.d-y.d);a=n.length?'Within about 2.5 kilometres: '+n.slice(0,3).map(o=>`${o.b.place}, ${LABEL[o.b.st].toLowerCase()}${o.b.st!=='unknown'?' at '+Math.round(o.b.shown.road)+' centimetres':''}, ${sayD(o.d)} away`).join('; ')+'.':'No flooding at the bollards within about 2.5 kilometres of you.'}
+ return a?{a}:null}
+
+
+/* ---------- voice co-driver: languages, engines, brain ---------- */
+const LANGS=[{k:'en',n:'English',s:'EN',bc:'en-IN',w:'English'},{k:'kn',n:'ಕನ್ನಡ',s:'ಕ',bc:'kn-IN',w:'Kannada'},{k:'hi',n:'हिन्दी',s:'हि',bc:'hi-IN',w:'Hindi'},{k:'ta',n:'தமிழ்',s:'த',bc:'ta-IN',w:'Tamil'},{k:'te',n:'తెలుగు',s:'తె',bc:'te-IN',w:'Telugu'},{k:'ml',n:'മലയാളം',s:'മ',bc:'ml-IN',w:'Malayalam'}];
+let LANG=LANGS[0];try{const s=localStorage.getItem('aq_lang');const f=LANGS.find(l=>l.k===s);if(f)LANG=f}catch(e){}
+const VX={sarvam:false,dict:null,tts:null,sample:null};
+let speakOn=true,listening=false,stopL=null;
+const synth=window.speechSynthesis;
+const voiceOpen=()=>$('voice').classList.contains('on');
+function setLang(k){LANG=LANGS.find(l=>l.k===k)||LANGS[0];try{localStorage.setItem('aq_lang',LANG.k)}catch(e){}$('langB').textContent=LANG.s;$('langB2').textContent=LANG.s;$('langs').innerHTML=LANGS.map(l=>`<button data-k="${l.k}" aria-pressed="${l.k===LANG.k}">${l.n}<small>${l.w}</small></button>`).join('');engUI()}
+$('langs').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b)return;setLang(b.dataset.k);$('langS').classList.remove('on');toast(LANG.k==='en'?'The co-driver will speak English.':`The co-driver will speak ${LANG.w}.`)});
+$('langB').onclick=$('langB2').onclick=()=>{setLang(LANG.k);openSheet('langS')};$('langX').onclick=()=>$('langS').classList.remove('on');
+function engUI(){const hear=VX.sarvam?'Sarvam Saaras v4 (any Indian language)':VX.dict?'Claude dictation':(window.SpeechRecognition||window.webkitSpeechRecognition)?'device speech recognition':'not available here, type or tap a question';
+ const talk=VX.sarvam?'Sarvam Bulbul v3, in '+LANG.w:VX.tts?'Claude voice, in '+LANG.w:'device voice';
+ const think=VX.sample?'AQUORA live data, plus Claude for open questions and '+(LANG.k==='en'?'phrasing':LANG.w):'AQUORA live data';
+ const trans=LANG.k==='en'?'':VX.sarvam?'Sarvam Mayura translates answers':VX.sample?'Claude puts answers into '+LANG.w:'answers stay in English here';
+ $('engL').textContent=VX.sarvam?'Sarvam Bulbul · '+LANG.w:(VX.tts?'Claude voice':'Device voice')+' · '+LANG.w;
+ $('vstat').innerHTML=`<div><i class="${VX.sarvam||VX.dict?'on':''}"></i><span><b>Listening:</b> ${esc(hear)}</span></div><div><i class="on"></i><span><b>Understanding:</b> ${esc(think)}${trans?'; '+esc(trans):''}</span></div><div><i class="${VX.sarvam||VX.tts?'on':''}"></i><span><b>Speaking:</b> ${esc(talk)}</span></div>
+ <div><i class="${VX.sarvam?'on':''}"></i><span><b>Sarvam:</b> ${VX.sarvam?'connected through the AQUORA voice server.':'runs when the app is opened from the AQUORA voice server (the package that comes with this prototype). This preview page is not allowed to reach Sarvam directly, so it uses Claude instead.'}</span></div>`;
+ $('engBox').innerHTML=`<b>Voice engine.</b> ${VX.sarvam?'Sarvam Saaras listens in any Indian language, Mayura translates and Bulbul speaks.':'In this preview the co-driver uses Claude to listen, think and speak. From the AQUORA voice server it uses Sarvam Saaras, Mayura and Bulbul.'}`}
+async function initVoice(){
+ try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),2500);const r=await fetch('api/health',{signal:ctl.signal,cache:'no-store'});clearTimeout(tm);if(r.ok){const j=await r.json();VX.sarvam=!!j.sarvam}}catch(e){}
+ engUI();
+ if(window.claude&&claude.use){claude.use('dictation').then(d=>{VX.dict=d;if(d)hookDict(d);engUI()}).catch(()=>{});claude.use('tts').then(t=>{VX.tts=t;if(t)t.onState(({state})=>{if(state==='speaking')orb('speak');else if(state==='idle'&&!listening)orb('')});engUI()}).catch(()=>{});claude.use('sample').then(s=>{VX.sample=s;engUI()}).catch(()=>{})}}
+// ---- UI bits
+function bubble(t,who,sub){if(who==='a')carSay(t);const p=document.createElement('p');p.className=who;p.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;p.appendChild(s)}$('conv').appendChild(p);$('conv').scrollTop=1e6;return p}
+function setBubble(p,t,sub){if(p.className==='a')carSay(t);p.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;p.appendChild(s)}$('conv').scrollTop=1e6}
+function orb(s,txt,sub){carOrb(s,txt);$('orb').className='orb '+(s||'');const m={listen:['Listening…','Speak now. Tap again when you are done.'],think:['Thinking…',''],speak:['Speaking…','Tap the circle to ask something else.'],'':['Tap the circle and speak','or pick a question below']}[s||''];$('vst').innerHTML=`${esc(txt||m[0])}<small>${esc(sub??m[1])}</small>`;
+ $('dTalk').classList.toggle('on',s==='listen');$('dTalkL').textContent=s==='listen'?'Listening… tap to stop':'Tap and speak'}
+function openVoice(){if(!voiceOpen()){$('voice').classList.add('on');sugUI();if(!$('conv').children.length)bubble(R.nav?'I am with you on this ride. Ask “Is there water ahead?” or say “report water here”.':'Hi. I watch every bollard on your way. Ask about a junction, your route, or tell me where to go.','a')}}
+$('navMic').onclick=()=>{if(voiceOpen()&&!listening){$('voice').classList.remove('on');stopAll();return}openVoice();listen()};
+$('vClose').onclick=()=>{$('voice').classList.remove('on');stopAll()};
+$('vMute').onclick=()=>{speakOn=!speakOn;$('vMute').setAttribute('aria-pressed',speakOn);if(!speakOn)stopSpeak()};
+$('orb').onclick=()=>listen();$('vMic').onclick=()=>listen();
+function sugUI(){const s=R.nav?['Is there water ahead?','Why this way?','What is my next turn?','When will I reach?','Report water here']:['Is my route to work okay?','Take me to Indiranagar','Show the camera at Silk Board','When will Agara clear?','Is it still raining?'];
+ $('sug').innerHTML=s.map(q=>`<button type="button">${esc(q)}</button>`).join('')}
+$('sug').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)ask(b.textContent)});
+$('vform').addEventListener('submit',ev=>{ev.preventDefault();const q=$('vq').value.trim();if(q){ask(q);$('vq').value=''}});
+// ---- speaking
+let curAudio=null;
+function stopSpeak(){try{curAudio&&curAudio.pause()}catch(e){}try{VX.tts&&VX.tts.stop()}catch(e){}try{synth&&synth.cancel()}catch(e){}}
+function stopAll(){stopSpeak();if(listening&&stopL)stopL();orb('')}
+async function jpost(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+function playB64(b64,mime){return new Promise(res=>{stopSpeak();const a=new Audio(`data:${mime||'audio/mpeg'};base64,${b64}`);curAudio=a;orb('speak');a.onended=a.onerror=()=>{if(!listening)orb('');res()};a.play().catch(()=>{orb('');res()})})}
+function deviceSpeak(t){return new Promise(res=>{if(!synth){res();return}try{synth.cancel();const u=new SpeechSynthesisUtterance(t);const vs=synth.getVoices();const v=vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(LANG.k))||(LANG.k==='en'&&vs.find(v=>/en-IN|en-GB/i.test(v.lang)));if(v)u.voice=v;u.lang=LANG.bc;u.rate=1;u.onstart=()=>orb('speak');u.onend=u.onerror=()=>{if(!listening)orb('');res()};synth.speak(u)}catch(e){res()}})}
+async function ttsOut(t){if(!speakOn)return;if(VX.tts){try{orb('speak');await VX.tts.speak(t,{language:LANG.k==='en'?'en':LANG.k});if(!listening)orb('');return}catch(e){}}return deviceSpeak(t)}
+async function localize(en){if(LANG.k==='en'||!VX.sample)return en;try{const r=await VX.sample(`Rewrite this message from a road-safety co-driver app in natural, everyday spoken ${LANG.w}, the way a friendly Bengaluru local would say it to someone riding a two-wheeler. Keep road, junction and place names in English letters. Keep numbers and times as digits. Keep it as short as the original. Reply with only the ${LANG.w} text.\n\nMessage: ${en}`,{modelTier:'quick',cache:true});const t=(r.text||'').trim();return t||en}catch(e){return en}}
+let sayQ=Promise.resolve();
+function say(en,proactive){log(clock(T),'VOICE',en,'vc');const p=bubble(LANG.k==='en'?en:'…','a');
+ sayQ=sayQ.then(async()=>{let txt=en,audio=null;
+  if(VX.sarvam){try{const r=await jpost('api/speak',{text:en,lang:LANG.bc,translate:LANG.k!=='en',speak:speakOn});txt=r.text||en;audio=r.audio}catch(e){txt=await localize(en)}}
+  else txt=await localize(en);
+  setBubble(p,txt,txt!==en?en:null);if(proactive&&!voiceOpen())toast(txt);
+  if(!speakOn)return;if(audio)await playB64(audio,'audio/mpeg');else await ttsOut(txt)}).catch(()=>{})}
+async function sayNative(t){// t already in LANG
+ if(!speakOn)return;if(VX.sarvam){try{const r=await jpost('api/speak',{text:t,lang:LANG.bc,translate:false,speak:true});if(r.audio)return playB64(r.audio,'audio/mpeg')}catch(e){}}return ttsOut(t)}
+// ---- listening
+function hookDict(d){let fin='',part='',tmr=0;
+ d.onPartial(({text})=>{part=text;$('vst').innerHTML=`${esc(text)}<small>Listening… tap when you are done</small>`;clearTimeout(tmr);tmr=setTimeout(()=>{if(listening)d.stop().catch(()=>{})},2200)});
+ d.onFinal(({text})=>{fin+=text+' ';part='';clearTimeout(tmr);tmr=setTimeout(()=>{if(listening)d.stop().catch(()=>{})},1200)});
+ d.onState(({state,reason})=>{if(state==='listening'){orb('listen')}else if(state==='idle'){clearTimeout(tmr);const q=(fin+part).trim();fin='';part='';const was=listening;listening=false;orb('');if(was&&q)ask(q);else if(was&&reason!=='viewer_stopped'&&reason!=='stopped')orb('','I did not catch that','Tap the circle and try again.')}})}
+function listen(){if(listening){stopL&&stopL();return}stopSpeak();openVoice();
+ if(VX.sarvam&&navigator.mediaDevices&&window.MediaRecorder)return sarvamListen();
+ if(VX.dict){listening=true;stopL=()=>VX.dict.stop().catch(()=>{});orb('listen');VX.dict.start().catch(e=>{listening=false;orb('',e&&e.code==='not_granted'?'Microphone access was declined':'The microphone did not start','Pick a question below or type it.')});return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(SR){try{const rec=new SR();rec.lang=LANG.bc;rec.interimResults=false;listening=true;stopL=()=>rec.stop();rec.onstart=()=>orb('listen');rec.onerror=()=>{listening=false;orb('','The microphone is blocked here','Pick a question below or type it.')};let got=false;rec.onend=()=>{listening=false;if(!got&&$('orb').className.includes('listen'))orb('','I did not catch that','Tap the circle and try again.')};rec.onresult=e=>{got=true;listening=false;ask(e.results[0][0].transcript)};rec.start()}catch(e){listening=false;orb('','The microphone is not available here','Pick a question below or type it.')}return}
+ orb('','The microphone is not available here','Pick a question below or type it.')}
+async function sarvamListen(){let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){orb('','Microphone access was declined','Pick a question below or type it.');return}
+ const mr=new MediaRecorder(stream);const ch=[];mr.ondataavailable=e=>ch.push(e.data);listening=true;orb('listen');
+ const ac=new (window.AudioContext||window.webkitAudioContext)();const an=ac.createAnalyser();ac.createMediaStreamSource(stream).connect(an);const buf=new Uint8Array(an.fftSize);let heard=false,quiet=0,t0=performance.now();
+ const iv=setInterval(()=>{an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)**2;const rms=Math.sqrt(s/buf.length);if(rms>6){heard=true;quiet=0}else if(heard)quiet+=100;if((heard&&quiet>1300)||performance.now()-t0>9000)stop()},100);
+ const stop=()=>{if(mr.state!=='inactive')mr.stop()};stopL=stop;
+ mr.onstop=async()=>{clearInterval(iv);stream.getTracks().forEach(t=>t.stop());ac.close();listening=false;if(!heard){orb('','I did not catch that','Tap the circle and try again.');return}
+  orb('think','Understanding…');const blob=new Blob(ch,{type:mr.mimeType||'audio/webm'});
+  try{const r=await fetch('api/stt',{method:'POST',headers:{'Content-Type':blob.type,'X-Lang':LANG.k==='en'?'unknown':LANG.bc},body:blob});const j=await r.json();if(!r.ok)throw new Error(j.error||'stt');
+   const L2=LANGS.find(l=>l.bc===j.language);if(L2&&L2.k!==LANG.k){setLang(L2.k);toast('Replying in '+L2.w)}
+   if(!j.transcript){orb('','I did not catch that','Tap the circle and try again.');return}bubble(j.transcript,'u',j.english&&j.english!==j.transcript?j.english:null);ask(j.english||j.transcript,{noBubble:true,orig:j.transcript})}
+  catch(e){const m=String(e&&e.message||'');orb('',/Sarvam|\d{3}/.test(m)?'The voice service said no':'Could not reach the voice server',m.slice(0,140)||'Pick a question below or type it.')}};
+ mr.start()}
+// ---- brain: rules for known questions, Claude for the rest
+const FALLBACK='I can tell you about a junction, like “Is Silk Board flooded?”, whether your route is okay, your next turn, when you will reach, or take a water report.';
+function aheadAns(){if(!R.nav)return usualAns();const bad=rBad(R.cur,R.D,['avoid','unknown','caution']);const nm=R.cur.man.find(m=>m.at>R.D);
+ if(!bad.length)return `No water on the rest of your route. ${nm?'Next, in '+sayD(nm.at-R.D)+', '+lc(instr(nm))+'.':''}`;
+ return bad.slice(0,2).map(q=>`${q.b.place} in ${sayD(Math.max(50,q.at-R.D))}: ${q.b.st==='avoid'?'waterlogged, about '+Math.round(q.b.shown.road)+' centimetres. Slow right down':q.b.st==='unknown'?'no reliable reading. Go carefully':q.b.shown.road<1?'the drain is nearly full and water may reach the road. Ride carefully':'shallow water, about '+Math.round(q.b.shown.road)+' centimetres. Ride slowly'}.`).join(' ')}
+function rules(q0){const q=q0.toLowerCase();if(/ahead|route (ok|okay|fine|safe|clear)|is my route|my route .*(ok|okay|safe|clear)|any water/.test(q)&&!/usual|regular/.test(q))return {a:aheadAns()};return ruleAns(q0)}
+function stateText(){const {u}=commute();const L=[];const r=rainNow(),n=rainAt(T+20,6500);
+ L.push(`Time now ${clock(T)}. Rain ${Math.round(r)} mm/h, ${n<r-1?'easing':n>r+1?'getting heavier':'steady'}.`);
+ L.push('Saved places (key = name): '+PL.map(p=>p[0]+' = '+p[1]).join('; ')+'.');
+ if(R.nav){const nm=R.cur.man.find(m=>m.at>R.D);L.push(`Rider is navigating to ${P[R.to].name}, ${Math.round(rTime(R.cur,R.D))} min left. Next: ${nm?instr(nm)+' in '+fmtD(nm.at-R.D):'continue to destination'}. Water ahead: ${aheadAns()}`)}else L.push('Rider is not navigating.');
+ L.push('Usual home-to-work ride: '+usualAns());
+ L.push('Monitored junctions (id | place | status now | road water cm | drain % | outlook):');
+ for(const b of B)L.push(`${b.id} | ${b.place} | ${LABEL[b.st]} | ${b.shown.road.toFixed(1)} | ${Math.round(b.shown.D/C*100)} | ${plainOut(b)}${b.cam?' | has camera':''}`);
+ return L.join('\n')}
+async function llm(q){const tools=[
+ {name:'navigate_to',description:'Start turn-by-turn navigation to a saved place when the rider asks to go somewhere.',inputSchema:{type:'object',properties:{place:{type:'string',enum:PL.map(p=>p[0])}},required:['place']},execute:({place})=>{if(!P[place])throw new Error('unknown place');setTimeout(()=>{R.to=place;if(R.to===R.from)R.from=place==='home'?'work':'home';if(R.nav)R.nav=false;setTab('route');plan();routeUI();startNav()},300);return 'navigation will start'}},
+ {name:'open_camera',description:'Open the live traffic camera view at a junction that has a camera.',inputSchema:{type:'object',properties:{id:{type:'string',enum:B.filter(b=>b.cam).map(b=>b.id)}},required:['id']},execute:({id})=>{const i=B.findIndex(b=>b.id===id);if(i<0)throw new Error('no camera');setTimeout(()=>CamUI.open(i),300);return 'camera opened'}},
+ {name:'show_on_map',description:'Show a monitored junction on the map with its details.',inputSchema:{type:'object',properties:{id:{type:'string',enum:B.map(b=>b.id)}},required:['id']},execute:({id})=>{const i=B.findIndex(b=>b.id===id);if(i<0)throw new Error('unknown id');setTimeout(()=>{$('voice').classList.remove('on');selectB(i)},300);return 'shown'}}];
+ const prompt=`You are AQUORA, a calm voice co-driver for riders in Bengaluru during monsoon flooding. The rider may be on a two-wheeler, so answers are heard, not read.\nRules: answer in ${LANG.w}${LANG.k==='en'?'':' (everyday spoken '+LANG.w+', keep road and place names in English letters, numbers as digits)'}; at most two short sentences; no lists, no markdown; use only the live data below and never invent readings; if they ask to go somewhere, see a camera or see a place, use a tool, then say what you did; if the data cannot answer, say briefly what you can help with.\n\nLIVE DATA\n${stateText()}\n\nRIDER SAID: ${q}`;
+ const r=await VX.sample(prompt,{modelTier:'quick',cache:false,tools});return (r.text||'').trim()}
+async function ask(q0,opt={}){if(!opt.noBubble)bubble(q0,'u');let r=null;try{r=rules(q0)}catch(e){r=null}
+ if(r&&r.act){sugUI();return}
+ if(r&&r.a){say(r.a);sugUI();return}
+ const orig=opt.orig||q0;
+ if(VX.sample){const p=bubble('…','a');orb('think');try{const t=await llm(orig);if(!t)throw new Error('empty');setBubble(p,t);log(clock(T),'VOICE',t,'vc');await sayNative(t)}catch(e){p.remove();say(FALLBACK)}orb('');sugUI();return}
+ if(VX.sarvam){const p=bubble('…','a');orb('think');try{const r=await fetch('api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:orig,state:stateText(),history:HIST})});const j=await r.json();if(!r.ok||!j.say)throw new Error(j.error||'empty');p.remove();HIST.push({role:'user',content:orig},{role:'assistant',content:j.say});if(HIST.length>8)HIST.splice(0,2);runAct(j.act);say(j.say)}catch(e){p.remove();say(/limit|too many/.test(String(e.message))?'The demo is busy right now. Please try again in a minute.':FALLBACK)}orb('');sugUI();return}
+ say(FALLBACK);sugUI()}
+const HIST=[];
+function runAct(a){if(!a)return;const id=a.arg;try{
+ if(a.type==='navigate_to'&&P[id])setTimeout(()=>{R.to=id;if(R.to===R.from)R.from=id==='home'?'work':'home';if(R.nav)R.nav=false;setTab('route');plan();routeUI();startNav()},300);
+ else if(a.type==='open_camera'){const i=B.findIndex(b=>b.id===id&&b.cam);if(i>=0)setTimeout(()=>CamUI.open(i),300)}
+ else if(a.type==='show_on_map'){const i=B.findIndex(b=>b.id===id);if(i>=0)setTimeout(()=>{$('voice').classList.remove('on');selectB(i)},300)}}catch(e){console.error('act',e)}}
+setLang(LANG.k);initVoice();
+
+/* ---------- car display logic ---------- */
+let CAR=null,carDest=null,carAlertK='',banT=0;
+const sideOff=()=>CAR?(CAR==='cp'?(84+330)/2:(330)/2):isLand()?sideW()/2:0;
+const carIns=()=>CAR==='aa'?[24,84,84,330+36]:[24,84,24,84+330+36];
+const cIcon=t=>`<svg viewBox="0 0 24 24">${t.includes('right')?'<path d="M7 20v-7a4 4 0 0 1 4-4h7"/><path d="m14 5 4 4-4 4"/>':t.includes('left')?'<path d="M17 20v-7a4 4 0 0 0-4-4H6"/><path d="m10 5-4 4 4 4"/>':t.includes('U-turn')?'<path d="M8 20V9a4 4 0 0 1 8 0v4"/><path d="m12 10 4 4 4-4"/>':'<path d="M12 20V5"/><path d="m7 10 5-5 5 5"/>'}</svg>`;
+const PIN='<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const HOME='<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg>',WORK='<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3"/></svg>';
+let cRowsK='',cRowC={};
+function carRows(){const k=stSig();if(k===cRowsK)return;cRowsK=k;cRowC={};
+ const from=P.home?'home':PL[0][0];const items=PL.filter(p=>p[0]!==from).slice(0,5);items.unshift(['home',P.home.name]);
+ $('cRows').innerHTML=items.map(([key,name])=>{const o=key==='home'?'work':'home';const d=dijkstra(P[o].v,P[key].v,'dry'),u=dijkstra(P[o].v,P[key].v,'usual');const ub=u?rBad(u,0,['avoid','unknown']):[];const db=d?rBad(d,0,['avoid','unknown']):[];
+  const st=db.length?'avoid':ub.length?'caution':'clear';const txt=db.length?`Water at ${short(db[0].b.place)} · ${Math.round(rTime(d))} min`:ub.length?`Avoids ${short(ub[0].b.place)} · ${Math.round(rTime(d))} min`:`Clear · ${Math.round(rTime(d))} min`;
+  cRowC[key]={o};return `<button class="crow" data-k="${key}"><span class="ci">${key==='home'?HOME:key==='work'?WORK:PIN}</span><span><b>${esc(name)}</b><small><i style="background:${COL[st]}"></i>${esc(txt)}</small></span></button>`}).join('')}
+$('cRows').addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;R.to=k;R.from=cRowC[k]?.o||'home';if(R.from===R.to)R.from='work';carPreview()});
+function carPreview(){if(tab!=='route')setTab('route');routeUI();carDest=R.to;const c=R.cur,u=R.usual;const same=sameR(c,u);const ub=u?rBad(u,0,['avoid','unknown']):[];
+ $('cList').hidden=true;$('cPrev').hidden=false;
+ $('cPrev').innerHTML=`<h3>${esc(P[R.to].name)}</h3><div class="opt sel"><div><b>${same?'Best route':'Drier route'}</b><small>${same?(ub.length?'Passes water at '+esc(short(ub[0].b.place)):'No water reported'):'Avoids '+esc(ub.map(q=>short(q.b.place)).join(' and '))}</small></div><span class="num">${Math.round(rTime(c))} min</span></div>${same?'':`<div class="opt"><div><b>Usual route</b><small>${Math.round(ub[0].b.shown.road)} cm of water at ${esc(short(ub[0].b.place))}</small></div><span class="num">${Math.round(rTime(u))} min</span></div>`}<div class="cbtnrow"><button class="cback" id="cBack">Back</button><button class="cgo" id="cGo">Go</button></div>`;
+ $('cBack').onclick=()=>{$('cPrev').hidden=true;$('cList').hidden=false;R.cur=null;drawRoute();fitAll(400)};$('cGo').onclick=()=>{startNav();carUI()};
+ requestAnimationFrame(()=>fitRoute(500))}
+function carUI(){if(!CAR)return;$('cTime').textContent=clock(T);scr.classList.toggle('cnav',!!R.nav);
+ if(!R.nav){if(!$('cPrev').hidden&&R.cur)return;$('cList').hidden=false;$('cPrev').hidden=true;carRows();hideAlert();return}
+ const c=R.cur,nm=c.man.find(m=>m.at>R.D),n2=nm&&c.man.find(m=>m.at>nm.at);
+ $('cManIc').innerHTML=cIcon(nm?.turn||'');$('cManD').textContent=R.arr?'Arrived':nm?fmtD(nm.at-R.D):fmtD(c.len-R.D);$('cManT').textContent=R.arr?P[R.to].name:nm?instr(nm):'Continue to '+P[R.to].name;
+ $('cThen').textContent=n2?'Then '+lc(instr(n2)):'Then arrive at '+P[R.to].name;
+ const eta=rTime(c,R.D),wet=rBad(c,R.D,['avoid','unknown','caution']);
+ $('cEta').innerHTML=`<div><b>${clock(T+eta)}</b><small>arrival</small></div><div><b>${Math.max(1,Math.round(eta))} min</b><small>${((c.len-R.D)/1000).toFixed(1)} km</small></div><div class="${wet.length?'w':''}"><b>${wet.length}</b><small>wet spots</small></div>`;
+ const q=wet.find(q=>q.at-R.D<1600&&q.at>=R.D-30);
+ if(q){const k=q.b.id;const bad=q.b.st==='avoid';$('cAlert').className='calert on'+(bad?' bad':'');if(carAlertK!==k+q.b.st){carAlertK=k+q.b.st;
+   $('cAlert').innerHTML=`<span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3C8 8 6 11 6 14a6 6 0 0 0 12 0c0-3-2-6-6-11z"/></svg></span><div class="t"><b>${bad?'Waterlogged ahead':q.b.st==='unknown'?'No reading ahead':q.b.shown.road<1?'Drain nearly full ahead':'Shallow water ahead'}</b><small id="cAlS"></small></div><button id="cAlW">Why this way?</button><button id="cAlX">OK</button>`;
+   $('cAlW').onclick=()=>{ask('Why this way?')};$('cAlX').onclick=()=>{hideAlert(k)}}
+  if(R.warnedC!==k)$('cAlS').textContent=`${short(q.b.place)} in ${fmtD(Math.max(50,q.at-R.D))}${q.b.st==='unknown'?'':q.b.shown.road<1?' · drain nearly full':' · about '+Math.round(q.b.shown.road)+' cm'}. Slow down.`;
+  if(R.warnedC===k)$('cAlert').className='calert'}else hideAlert()}
+function hideAlert(k){$('cAlert').className='calert';if(k&&R.nav)R.warnedC=k}
+function carSay(t){if(!CAR||!t||t==='…')return;$('cBanT').textContent=t;$('cBan').classList.add('on');scr.classList.add('cban-on');clearTimeout(banT);banT=setTimeout(()=>{$('cBan').classList.remove('on');scr.classList.remove('cban-on')},Math.min(12000,3500+t.length*45))}
+function carOrb(s,txt){if(!CAR)return;const v=$('cVoice');if(s==='listen'||s==='think'){v.classList.add('on');$('cVt').textContent=s==='listen'?'Listening…':'Thinking…';$('cVs').textContent=s==='listen'?'Ask “Is there water ahead?” or “Take me home”.':''}
+ else if(txt&&!s){v.classList.add('on');$('cVt').textContent=txt;$('cVs').textContent='Tap a question instead.'}else v.classList.remove('on')}
+$('cQ').addEventListener('click',ev=>{const b=ev.target.closest('[data-q]');if(!b)return;$('cVoice').classList.remove('on');ask(b.dataset.q)});
+$('cMic').onclick=()=>{carOrb('listen');listen()};
+$('cVx').onclick=()=>{stopAll();$('cVoice').classList.remove('on')};
+$('cWa').onclick=()=>ask('Is there water ahead on my route?');
+$('cZi').onclick=()=>zoomBy(.6);$('cZo').onclick=()=>zoomBy(1.6);
+$('cEnd').onclick=()=>{endNav();R.cur=null;drawRoute();$('cPrev').hidden=true;$('cList').hidden=false;carUI();fitAll(500)};
+$('cExit').onclick=()=>setMode('phone');
+function setCar(mode){const was=CAR;CAR=mode||null;scr.classList.toggle('car',!!CAR);scr.classList.toggle('cp',CAR==='cp');scr.classList.toggle('aa',CAR==='aa');setTheme(!!CAR);
+ $('cBan').classList.remove('on');scr.classList.remove('cban-on');
+ if(CAR){$('voice').classList.remove('on');CamUI.close();cRowsK='';if(!was){if(R.nav)setTab('route');else{R.cur=null;drawRoute()}}carUI();setTimeout(()=>{R.nav?(follow=true):(!$('cPrev').hidden&&R.cur?fitRoute(400):fitAll(400))},80)}
+ else{scr.classList.remove('cnav','cban-on');$('cVoice').classList.remove('on');if(was){setTab(R.nav?'route':'live');setTimeout(()=>R.nav?(follow=true):fitAll(400),80)}}}
+// device modes: phone / landscape / car (CarPlay or Android Auto style)
+function setMode(m){const ph=$('phone');ph.classList.toggle('landf',m==='land');ph.classList.toggle('carf',m==='cp'||m==='aa');document.querySelector('.stage').classList.toggle('wide',m!=='phone');
+ document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));setCar(m==='cp'||m==='aa'?m:null)}
+$('modes').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
+
+
+/* ---------- presenter scenes (present mode only) ---------- */
+if(MODE==='present'){
+ {const c=document.createElement('section');c.className='card';c.id='scrC';c.innerHTML='<h2>Screen</h2>';c.appendChild($('modes'));$('left').prepend(c)}
+ const bi=id=>B.findIndex(b=>b.id===id);
+ const storm=p=>{const b=document.querySelector(`#scen button[data-p="${p}"]`);if(b)b.click()};
+ const show=i=>{if(!CAR&&i>=0){setTab('live');selectB(i)}};
+ const S={
+  ride(){if(R.nav)endNav();R.from='work';R.to='home';if(CAR){$('cList').hidden=true;$('cPrev').hidden=true}setTab('route');plan();routeUI();startNav();if(CAR)carUI()},
+  burst(){storm(90)},
+  block(){const i=bi('SB-01');B[i].blocked=true;log(clock(T),'SB-01','Inlet blocked: drain stops filling','hl');tick(true);show(i)},
+  off(){const i=bi('AG-04');B[i].off=true;log(clock(T),'AG-04','Stopped reporting','hl');tick(true);show(i)},
+  clear(){if(R.nav)endNav();simTo(150);log(clock(T),'SIM','Rain easing, drains emptying','hl');tick(true);if(!playing)toggle()},
+  reset(){if(R.nav){endNav()}$('cBan').classList.remove('on');scr.classList.remove('cban-on');R.cur=null;B.forEach(b=>{b.blocked=false;b.off=false});peak=45;$('pk').value=45;$('pkV').textContent='45 mm/h';document.querySelectorAll('#scen button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p==='45'));simTo(61);log(clock(T),'SIM','Back to the start of the heavy evening','hl');tick(true);if(!playing)toggle();if(CAR){$('cPrev').hidden=true;$('cList').hidden=false;drawRoute();carUI();fitAll(500)}else{setTab('live');sel=null;bUI();fitAll(500)}}
+ };
+ $('scnB').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;try{S[b.dataset.s]()}catch(e){console.error('scene',e)}});
+}
+
+/* ---------- feed + loop ---------- */
+const feed=$('feed');
+function log(time,id,msg,cls){const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=`<span>${esc(time)}</span><b>${esc(id)}</b><span>${esc(msg)}</span>`;feed.prepend(d);while(feed.children.length>15)feed.lastChild.remove()}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3800)}
+let prev={};
+function tick0(silent){B.forEach(classify);refreshFc();
+ if(!silent){B.forEach(b=>{if(prev[b.id]&&prev[b.id]!==b.st)log(clock(T),b.id,LABEL[prev[b.id]]+' → '+LABEL[b.st],'hl')});const on=B.filter(b=>!b.off);for(let k=0;k<2;k++){const b=on[Math.floor(Math.random()*on.length)];if(b)log(clock(T),b.id,`road ${b.shown.road.toFixed(1)} cm · drain ${Math.round(b.shown.D/C*100)}% · ${trend(b)}`)}}
+ B.forEach(b=>prev[b.id]=b.st);paint();
+ $('clk').textContent=clock(T);$('tV').textContent=clock(T)+' · '+rainNow().toFixed(0)+' mm/h';$('tm').value=Math.round(T);
+ $('sOn').textContent=B.filter(b=>!b.off).length+'/'+B.length;$('sRx').textContent=B.filter(b=>!b.off).length*12;$('sWl').textContent=B.filter(b=>b.st==='avoid').length;
+ if(tab==='live'){liveUI();if(sel!==null)bUI()}
+ if(tab==='cams')camsUI();CamUI.refresh();if(CAR)carUI();
+ if(tab==='route'){navTick();routeUI()}
+ if(tab==='out')outUI()}
+function simTo(t){B.forEach(b=>{b.D=0;b.road=0;b.hist=[];b.last=0;b.shown={road:0,D:0}});rainLog=[];const off=B.filter(b=>b.off);off.forEach(b=>b.off=false);T=0;while(T<t){stepModel();T++}off.forEach(b=>b.off=true);T=t;stepModel();B.forEach(classify);B.forEach(b=>prev[b.id]=b.st)}
+let timer;function loop(){clearInterval(timer);if(playing)timer=setInterval(()=>{if(T>=180){if(MODE==='app'){simTo(40);tick(true);return}toggle();return}T++;stepModel();tick()},(R.nav?2200:1100)/speed)}
+function toggle(){playing=!playing;$('pp').textContent=playing?'Pause':'Play';if(playing&&T>=180)simTo(0);loop()}
+$('pp').onclick=toggle;
+$('sp1').onclick=()=>{speed=1;$('sp1').setAttribute('aria-pressed',true);$('sp3').setAttribute('aria-pressed',false);loop()};
+$('sp3').onclick=()=>{speed=4;$('sp3').setAttribute('aria-pressed',true);$('sp1').setAttribute('aria-pressed',false);loop()};
+$('tm').oninput=e=>{simTo(+e.target.value);if(R.nav)endNav();tick(true)};
+$('pk').oninput=e=>{peak=+e.target.value;$('pkV').textContent=peak+' mm/h';document.querySelectorAll('#scen button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===peak));tick(true)};
+$('scen').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;peak=+b.dataset.p;$('pk').value=peak;$('pkV').textContent=peak+' mm/h';document.querySelectorAll('#scen button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(R.nav)endNav();simTo(25);log(clock(T),'SIM','New storm: '+b.firstChild.textContent.trim(),'hl');tick(true);if(!playing)toggle()});
+$('evB').innerHTML=B.map((b,i)=>`<option value="${i}">${b.id} ${esc(b.place)}</option>`).join('');
+$('evBlock').onclick=()=>{const b=B[+$('evB').value];b.blocked=true;log(clock(T),b.id,'Inlet blocked (simulated): drain stops filling','hl');toast(b.id+' inlet blocked. Watch the two sensors disagree.');tick(true)};
+$('evOff').onclick=()=>{const b=B[+$('evB').value];b.off=true;log(clock(T),b.id,'Stopped reporting (simulated)','hl');toast(b.id+' offline. It turns unknown after 5 minutes without data.');tick(true)};
+$('evReset').onclick=()=>{B.forEach(b=>{b.blocked=false;b.off=false});log(clock(T),'SIM','Faults cleared','hl');tick(true)};
+
+
+function tick(s){try{tick0(s)}catch(e){console.error('tick',e)}}
+/* ---------- boot ---------- */
+loadMap().then(M=>{G=build(M);
+ let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ for(const b of B){const [x,y]=XY(b.la,b.lo);const okName=e=>b.nm.includes(e.n)&&(e.n!==null||e.c<=1)&&!e.br;
+  const cand=new Set();G.E.forEach((e,i)=>{if(okName(e)){cand.add(e.a);cand.add(e.b)}});const v=G.near(x,y,i=>cand.has(i));b.x=G.vx[v];b.y=G.vy[v];
+  G.E.forEach((e,i)=>{if(e.bo>=0||!okName(e))return;const mx=(G.vx[e.a]+G.vx[e.b])/2,my=(G.vy[e.a]+G.vy[e.b])/2;if(Math.hypot(mx-b.x,my-b.y)<b.rad){e.bo=B.indexOf(b);b.edges.push(i)}});
+  b.batt=Math.round(58+rnd()*38)}
+ for(const [k,n,la,lo] of PL){const [x,y]=XY(la,lo);const v=G.near(x,y);P[k]={v,x:G.vx[v],y:G.vy[v],name:n}}
+ const seenN=new Set();RR=[];G.E.forEach((e,i)=>{if(e.n&&e.c<=2&&!seenN.has(e.n)){seenN.add(e.n);RR.push({e:i,n:e.n})}});RR.sort((a,b)=>a.n.localeCompare(b.n));
+ $('rRoad').innerHTML=RR.map((r,i)=>`<option value="${i}">${esc(r.n)}</option>`).join('');const sj=RR.findIndex(r=>r.n==='Sarjapur Road');if(sj>=0)$('rRoad').value=sj;
+ drawBase();simTo(61);log(clock(T),'SIM','Heavy evening storm running','hl');tick(true);liveUI();$('load').remove();
+ requestAnimationFrame(()=>{layout();fitAll(0);drawRuler();requestAnimationFrame(anim)});loop();
+}).catch(err=>{$('loadp').textContent='Could not load the map data. '+err.message});
+
+}
+</script>
+</body>
+</html>
