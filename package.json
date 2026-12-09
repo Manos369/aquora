@@ -1,7 +1,9 @@
 {
-  "name": "aquora",
+  "name": "aquora-voice-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "AQUORA rider app with Sarvam AI voice (Saaras, Mayura, Bulbul).",
+  "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" }
 }
